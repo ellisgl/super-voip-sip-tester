@@ -110,6 +110,13 @@ func (m *Manager) Config() ConfigView {
 		pw, err := m.store.Password(a.ID)
 		v.HasPassword[a.ID] = err == nil && pw != ""
 	}
+	for _, s := range v.Workspace.Phones {
+		if provisioned(s) {
+			id := config.ProvisioningSecretID(s.ID)
+			pw, err := m.store.Secrets().Get(id)
+			v.HasPassword[id] = err == nil && pw != ""
+		}
+	}
 	for _, n := range config.DefaultCodecs {
 		c, _ := codec.Lookup(n)
 		v.Codecs = append(v.Codecs, CodecInfo{Name: n, Available: c.Available()})

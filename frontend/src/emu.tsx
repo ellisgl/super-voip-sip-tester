@@ -2,7 +2,7 @@
 // gear panel.
 import { useState } from "preact/hooks";
 import { Svc, type ConfigView, type PhoneSlot, type PhoneState } from "./api";
-import { useAction } from "./ui";
+import { useAction, useUI } from "./ui";
 import type * as phone from "../bindings/github.com/EllisGL/super-voip-sip-tester/internal/phone/models";
 import type * as config from "../bindings/github.com/EllisGL/super-voip-sip-tester/internal/config/models";
 import type * as models from "../bindings/github.com/EllisGL/super-voip-sip-tester/internal/models/models";
@@ -112,6 +112,11 @@ export function KeyPanel(props: { state: PhoneState; onLine: (line: number) => v
           ))}
         </div>
       )}
+      {emu.provision && (
+        <div class={`lcd-small prov-line ${emu.provision.status}`} title={emu.provision.error || emu.provision.url}>
+          Provisioning: {emu.provision.status}{emu.provision.error ? ` – ${emu.provision.error}` : ""}
+        </div>
+      )}
       {emu.checkSync && (
         <div class="lcd-small muted">
           check-sync ×{emu.checkSync.count}: {emu.checkSync.event} → {emu.checkSync.action}
@@ -123,7 +128,7 @@ export function KeyPanel(props: { state: PhoneState; onLine: (line: number) => v
 
 // ---- Model section of the gear panel ----
 
-export function ModelFields(props: { cfg: ConfigView; slot: PhoneSlot; setSlot: (s: PhoneSlot) => void }) {
+export function ModelFields(props: { cfg: ConfigView; slot: PhoneSlot; setSlot: (s: PhoneSlot) => void; state: PhoneState; saved: PhoneSlot }) {
   const { slot, setSlot } = props;
   const list = modelList(props.cfg);
   const model = list.find((m) => m.id === slot.model);
@@ -218,7 +223,11 @@ export function ModelFields(props: { cfg: ConfigView; slot: PhoneSlot; setSlot: 
               </label>
             </>
           )}
-          {slot.setup === "provisioned" && <ProvisioningFields slot={slot} setSlot={setSlot} model={model} />}
+          {slot.setup === "provisioned" && <p class="hint">Server, port, transport, account and keys come from the files; the connection profile below only supplies media and codecs.</p>}
+          {slot.setup === "provisioned" && (
+            <ProvisioningFields slot={slot} setSlot={setSlot} model={model} cfg={props.cfg} state={props.state}
+              dirty={JSON.stringify(slot) !== JSON.stringify(props.saved)} />
+          )}
         </>
       )}
     </fieldset>
@@ -234,8 +243,13 @@ const DISCOVERY = [
   ["lab", "Lab DHCP (isolated Docker network only)"],
 ] as const;
 
-export function ProvisioningFields(props: { slot: PhoneSlot; setSlot: (s: PhoneSlot) => void; model: Model }) {
+export function ProvisioningFields(props: { slot: PhoneSlot; setSlot: (s: PhoneSlot) => void; model: Model; cfg: ConfigView; state: PhoneState; dirty: boolean }) {
   const { slot, setSlot, model } = props;
+  const run = useAction();
+  const ui = useUI();
+  const [password, setPassword] = useState<string | null>(null);
+  const hasPw = !!props.cfg.hasPassword["provisioning:" + slot.id];
+  const [viewing, setViewing] = useState<{ name: string; text: string } | null>(null);
   const pv = slot.provisioning ?? ({} as PhoneSlot["provisioning"]);
   const P = (patch: Partial<PhoneSlot["provisioning"]>) => setSlot({ ...slot, provisioning: { ...pv, ...patch } });
   const val = (e: Event) => (e.target as HTMLInputElement).value;
@@ -276,8 +290,15 @@ export function ProvisioningFields(props: { slot: PhoneSlot; setSlot: (s: PhoneS
       <p class="hint">Files this model asks for: {files || "–"}</p>
       <details>
         <summary>Server login and TLS</summary>
-        <label>User<input value={pv.user ?? ""} placeholder={model.provisioning?.ftpUser || "none"} onInput={(e) => P({ user: val(e) })} /></label>
-        <p class="hint">The password is kept in the keychain (set it with the account password).</p>
+        <div class="row">
+          <label class="grow">User<input value={pv.user ?? ""} placeholder={model.provisioning?.ftpUser || "none"} onInput={(e) => P({ user: val(e) })} /></label>
+          <label class="grow">Password
+            <input type="password" value={password ?? ""} placeholder={hasPw ? "stored in keychain" : model.provisioning?.ftpPassword ? "model default" : "none"}
+              onInput={(e) => setPassword(val(e))} />
+          </label>
+          <button class="small" disabled={password === null} title="Store in the keychain (empty deletes it)"
+            onClick={async () => { await run(() => Svc.SetProvisioningPassword(slot.id, password ?? "")); setPassword(null); }}>Save</button>
+        </div>
         <label>Extra CA file (PEM)<input value={pv.caFile ?? ""} onInput={(e) => P({ caFile: val(e) })} /></label>
         <div class="row">
           <label class="grow">Client certificate<input value={pv.clientCert ?? ""} onInput={(e) => P({ clientCert: val(e) })} /></label>
@@ -285,6 +306,17 @@ export function ProvisioningFields(props: { slot: PhoneSlot; setSlot: (s: PhoneS
         </div>
         <label class="check"><input type="checkbox" checked={!!pv.insecure} onChange={(e) => P({ insecure: (e.target as HTMLInputElement).checked })} />Skip certificate verification</label>
       </details>
+      <ProvisionResult state={props.state} dirty={props.dirty}
+        fetch={() => run(() => Svc.Provision(slot.id))}
+        view={async (name) => {
+          const text = await run(() => Svc.ProvisionFile(slot.id, name));
+          if (text !== undefined) setViewing({ name, text });
+        }}
+        copy={async () => {
+          if (await ui.confirm("Copy to manual", "Save the provisioned server and account as a profile and account (the password goes to the keychain), copy the keys, and switch this phone to manual setup?", "Copy"))
+            run(() => Svc.CopyToManual(slot.id));
+        }} />
+      {viewing && <FileView name={viewing.name} text={viewing.text} close={() => setViewing(null)} />}
       <label>Local overrides (key = value, one per line)
         <LinesArea value={(pv.overrides ?? []).map((o) => `${o.key} = ${o.value}`).join("\n")} placeholder="account.1.sip_server.1.address = 192.0.2.5"
           onCommit={(t) => P({ overrides: parseOverrides(t) })} />
@@ -309,5 +341,74 @@ function LinesArea(props: { value: string; placeholder?: string; onCommit: (text
     <textarea rows={2} value={text ?? props.value} placeholder={props.placeholder}
       onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
       onBlur={() => { if (text !== null) props.onCommit(text); setText(null); }} />
+  );
+}
+
+// The last provisioning run: status, files (view the raw file), notes, actions.
+function ProvisionResult(props: { state: PhoneState; dirty: boolean; fetch: () => void; view: (name: string) => void; copy: () => void }) {
+  const pv = props.state.emulation?.provision;
+  const notes = pv?.warnings ?? [];
+  const problems = notes.filter((n) => n.level !== "info");
+  const info = notes.filter((n) => n.level === "info");
+  const note = (n: phone.ProvisionNote, i: number) => (
+    <li key={i} class={n.level}>
+      {n.file && <code>{n.file}{n.line ? `:${n.line}` : ""}</code>} {n.key && <code>{n.key}</code>} {n.message}
+    </li>
+  );
+  return (
+    <div class="prov-result">
+      <div class="row">
+        <button class="small" disabled={props.dirty || pv?.status === "fetching"} title={props.dirty ? "Apply the changes first" : "Fetch the files now and restart the phone with them"}
+          onClick={props.fetch}>Fetch now</button>
+        <button class="small" disabled={!pv || pv.status === "failed" || pv.status === "fetching"} onClick={props.copy}>Copy to manual</button>
+        {pv && <span class={`prov-status ${pv.status}`}>{pv.status}</span>}
+      </div>
+      {!pv && <p class="hint">Not fetched yet: Apply, or Fetch now.</p>}
+      {pv && (
+        <>
+          <p class="hint">
+            {pv.source}{pv.url && <> · <code>{pv.url}</code></>} · {pv.accounts} account(s), {pv.keys} key(s)
+            {pv.error && <><br /><span class="bad">{pv.error}</span></>}
+          </p>
+          <ul class="prov-files">
+            {(pv.files ?? []).map((f) => (
+              <li key={f.url} class={f.status}>
+                <span class="prov-file-status">{f.status}</span>
+                {f.status === "ok" ? <a href="#" onClick={(e) => { e.preventDefault(); props.view(f.name); }}>{f.name}</a> : <span>{f.name}</span>}
+                {f.status === "ok" && <span class="muted"> {f.size} B</span>}
+                {f.error && <span class="bad"> {f.error}</span>}
+              </li>
+            ))}
+          </ul>
+          {problems.length > 0 && <ul class="prov-notes">{problems.map(note)}</ul>}
+          {info.length > 0 && (
+            <details>
+              <summary>{info.length} remark(s): settings not used by the emulation…</summary>
+              <ul class="prov-notes">{info.map(note)}</ul>
+            </details>
+          )}
+          {(pv.log?.length ?? 0) > 0 && (
+            <details>
+              <summary>Log</summary>
+              <pre class="prov-log">{pv.log!.join("\n")}</pre>
+            </details>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function FileView(props: { name: string; text: string; close: () => void }) {
+  return (
+    <div class="modal-back" onClick={props.close}>
+      <div class="modal file-view" onClick={(e) => e.stopPropagation()}>
+        <h3>{props.name}</h3>
+        <pre>{props.text}</pre>
+        <div class="modal-buttons">
+          <button class="primary" onClick={props.close}>Close</button>
+        </div>
+      </div>
+    </div>
   );
 }

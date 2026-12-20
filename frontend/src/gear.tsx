@@ -171,7 +171,7 @@ export function GearPanel(props: { cfg: ConfigView; state: PhoneState; slot: Pho
           <p class="hint">Test tone {state.toneHz} Hz (set by the phone's position).</p>
         </fieldset>
 
-        <ModelFields cfg={cfg} slot={slot} setSlot={setSlot} />
+        <ModelFields cfg={cfg} slot={slot} setSlot={setSlot} state={state} saved={props.slot} />
 
         <AudioFields value={slot.audio} onChange={(audio) => setSlot({ ...slot, audio })} />
 

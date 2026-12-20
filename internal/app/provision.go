@@ -229,10 +229,14 @@ func (m *Manager) ProvisionResult(id string) *provision.Result {
 // password in the keychain.
 func (m *Manager) SetProvisioningPassword(id, password string) error {
 	key := config.ProvisioningSecretID(id)
+	var err error
 	if password == "" {
-		return m.store.Secrets().Delete(key)
+		err = m.store.Secrets().Delete(key)
+	} else {
+		err = m.store.Secrets().Set(key, password)
 	}
-	return m.store.Secrets().Set(key, password)
+	m.configChanged()
+	return err
 }
 
 // CopyToManual turns a provisioned phone into a manual one: the result's server and

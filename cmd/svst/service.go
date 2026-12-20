@@ -180,6 +180,23 @@ func (s *PhoneService) PressKey(id string, module, index int) (int, error) {
 // SetDND turns do-not-disturb on or off (not saved).
 func (s *PhoneService) SetDND(id string, on bool) error { return s.m.SetDND(id, on) }
 
+// Provision fetches a provisioned phone's files now and restarts it with them.
+func (s *PhoneService) Provision(id string) error {
+	_, err := s.m.Provision(id)
+	return err
+}
+
+// ProvisionFile returns a file from the phone's last provisioning run.
+func (s *PhoneService) ProvisionFile(id, name string) (string, error) { return s.m.ProvisionFile(id, name) }
+
+// CopyToManual turns a provisioned phone into a manual one (saved profile, account, keys).
+func (s *PhoneService) CopyToManual(id string) error { return s.m.CopyToManual(id) }
+
+// SetProvisioningPassword stores a phone's provisioning server password ("" deletes it).
+func (s *PhoneService) SetProvisioningPassword(id, password string) error {
+	return s.m.SetProvisioningPassword(id, password)
+}
+
 // Transfer sends a blind transfer (REFER) on a connected line.
 func (s *PhoneService) Transfer(id string, line int, target string) error {
 	return s.m.Transfer(id, line, target)

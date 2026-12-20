@@ -280,3 +280,16 @@ button.dnd { color: var(--bad); border-color: var(--bad); }
 .drawer .row > button { flex: none; align-self: flex-end; margin-bottom: 4px; }
 .card-head .title strong { white-space: nowrap; }
 .prov { display: flex; flex-direction: column; gap: 8px; }
+.prov-result { display: flex; flex-direction: column; gap: 4px; border-top: 1px dashed var(--line); padding-top: 6px; }
+.prov-status { font-size: 12px; font-weight: 600; }
+.prov-status.ok { color: var(--ok); } .prov-status.warnings, .prov-status.fetching { color: var(--warn); } .prov-status.failed { color: var(--bad); }
+.prov-files, .prov-notes { margin: 0; padding-left: 16px; font-size: 12px; }
+.prov-files li.missing, .prov-files li.skipped { opacity: 0.6; }
+.prov-files li.error, .prov-notes li.error, .bad { color: var(--bad); }
+.prov-notes li.warn { color: var(--warn); }
+.prov-notes li.info { color: var(--muted); }
+.prov-file-status { display: inline-block; width: 52px; color: var(--muted); }
+.prov-log { font-size: 11px; max-height: 160px; overflow: auto; white-space: pre-wrap; }
+.prov-line.failed { color: var(--bad); opacity: 1; } .prov-line.warnings { color: var(--warn); }
+.modal.file-view { width: min(760px, 92vw); }
+.modal.file-view pre { max-height: 60vh; overflow: auto; font-size: 12px; background: var(--bg); padding: 8px; border-radius: 6px; white-space: pre-wrap; }

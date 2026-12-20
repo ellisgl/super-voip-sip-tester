@@ -204,6 +204,39 @@ try {
     if (await p2.locator(".keypanel").count()) throw new Error("key panel still shown");
   });
 
+  await check("provisioned phone: Phone 2 fetches a Yealink T28P's files from lab/provd", async () => {
+    const p2 = card("Phone 2");
+    const host = process.env.LAB_BIND_IP ?? "127.0.0.1";
+    await p2.getByTitle("Settings").click();
+    const d = page.locator("aside.drawer");
+    await d.waitFor();
+    await d.locator("label", { hasText: "Act like" }).locator("select").selectOption("yealink-t28p");
+    await d.locator("label", { hasText: "MAC address" }).locator("input").fill("00:15:65:a0:00:0d");
+    await d.locator("label", { hasText: "Setup" }).locator("select").selectOption("provisioned");
+    await d.locator("label", { hasText: "Server URL" }).locator("input").fill(`http://${host}:8780/ast/`);
+    await d.getByRole("button", { name: "Apply" }).click();
+    await d.waitFor({ state: "detached" });
+    await p2.locator(".prov-line.ok").waitFor({ timeout: T });
+    await p2.locator(".badge.ok").waitFor({ timeout: T });
+    await p2.locator(".title .muted", { hasText: "1005@" }).waitFor({ timeout: T });
+    await p2.locator(".keys .key", { hasText: "Sales" }).waitFor();
+
+    await p2.getByTitle("Settings").click();
+    await d.waitFor();
+    await d.locator(".prov-files a", { hasText: "001565a0000d.cfg" }).click();
+    await page.locator(".modal.file-view pre", { hasText: "#!version:1.0.0.1" }).waitFor();
+    await shot("04e-provisioned");
+    await page.locator(".modal.file-view").getByRole("button", { name: "Close" }).click();
+    await d.locator("summary", { hasText: "remark(s)" }).waitFor();
+
+    // Back to the generic phone on its own account.
+    await d.locator("label", { hasText: "Act like" }).locator("select").selectOption("");
+    await d.getByRole("button", { name: "Apply" }).click();
+    await d.waitFor({ state: "detached" });
+    await p2.locator(".title .muted", { hasText: "1002@" }).waitFor({ timeout: T });
+    await p2.locator(".badge.ok").waitFor({ timeout: T });
+  });
+
   const panel = page.locator("aside.scen");
   await check("scenario panel opens with the lab examples", async () => {
     await page.getByRole("button", { name: "▶ Scenarios" }).click();

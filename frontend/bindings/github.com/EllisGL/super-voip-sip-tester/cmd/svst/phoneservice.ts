@@ -77,6 +77,13 @@ export function ConnectAll(): $CancellablePromise<void> {
     return $Call.ByID(134939536);
 }
 
+/**
+ * CopyToManual turns a provisioned phone into a manual one (saved profile, account, keys).
+ */
+export function CopyToManual(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3614353355, id);
+}
+
 export function DeleteAccount(id: string): $CancellablePromise<void> {
     return $Call.ByID(2478869845, id);
 }
@@ -156,6 +163,20 @@ export function PickWAV(): $CancellablePromise<string> {
  */
 export function PressKey(id: string, $module: number, index: number): $CancellablePromise<number> {
     return $Call.ByID(530793891, id, $module, index);
+}
+
+/**
+ * Provision fetches a provisioned phone's files now and restarts it with them.
+ */
+export function Provision(id: string): $CancellablePromise<void> {
+    return $Call.ByID(831603568, id);
+}
+
+/**
+ * ProvisionFile returns a file from the phone's last provisioning run.
+ */
+export function ProvisionFile(id: string, name: string): $CancellablePromise<string> {
+    return $Call.ByID(3863431782, id, name);
 }
 
 export function Reapply(id: string): $CancellablePromise<void> {
@@ -242,6 +263,13 @@ export function SetDND(id: string, on: boolean): $CancellablePromise<void> {
 
 export function SetEarlyMedia(id: string, on: boolean): $CancellablePromise<void> {
     return $Call.ByID(864433546, id, on);
+}
+
+/**
+ * SetProvisioningPassword stores a phone's provisioning server password ("" deletes it).
+ */
+export function SetProvisioningPassword(id: string, password: string): $CancellablePromise<void> {
+    return $Call.ByID(2120810683, id, password);
 }
 
 /**
