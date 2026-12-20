@@ -475,10 +475,10 @@ App: `cmd/svst` (`make`, or `make PUREGO=1` without cgo). Lab tests: `make lab-t
 - [x] malgo mic/speaker, WAV source/record (`internal/audio`; gear panel *Audio* section; recording shown on the card; `TestLabRealAudio` plays a WAV beacon through the lab and decodes both channels of the recording; UI test check)
 - [x] Docs, screenshots, contributor guide: `README.md`, `docs/user-guide.md`, `CONTRIBUTING.md`; screenshots come from the UI test (`make docs-shots`)
 - [x] Init GIT
-- [ ] Create public GH repo (needs the owner's go-ahead)
-- [x] GitHub page: `site/index.html` + `.github/workflows/pages.yml` (deploys once the repo exists and Pages is set to "GitHub Actions")
+- [x] Public GH repo: github.com/ellisgl/super-voip-sip-tester (CI green on all 3 OSes + lab)
+- [x] GitHub page: `site/index.html` + `.github/workflows/pages.yml` (live at ellisgl.github.io/super-voip-sip-tester)
 - [x] Packaging: `make package-linux` (.deb, .rpm, Arch, .tar.gz via `wails3 tool package`/nfpm; the .deb was installed and run on Ubuntu 24.04, the .rpm on Fedora 42), `make package-macos` (.app + .dmg, ad-hoc signed unless signing secrets are set, optional notarization), `make package-windows` (NSIS installer + .zip; the installer script compiles with makensis). `release.yml` builds all three on a `v*` tag, adds SHA256SUMS and makes a draft release. **AppImage dropped**: WebKitGTK 6 starts helper processes from fixed system paths, so it can't be bundled reliably; the .tar.gz covers other distros
-- [ ] Tag as beta: `v1.0.0-beta.1` (packages as `1.0.0~beta.1`), after the repo is pushed
+- [x] Tag as beta: `v1.0.0-beta.1` (packages as `1.0.0~beta.1`); draft pre-release with all packages built by `release.yml`
 
 **Phase 5 notes:**
 - The beacon stays the only source the app can check. With a WAV, the microphone or silence the far end still identifies what it hears when that is a beacon (the lab test sends a WAV of another phone's beacon), but our own Tx shows "off".
