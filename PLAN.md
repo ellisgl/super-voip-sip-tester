@@ -731,10 +731,101 @@ lab DHCP also refuses interfaces with a default route.
 - **Templates written from the manuals** may differ from what endpoint managers (FreePBX EPM, FusionPBX, 3CX) really produce. The parsers must therefore be lenient: unknown settings are warnings, not errors. If someone shares real endpoint-manager output for one of these models later, add it as a golden file.
 - **Trademarks:** use model names only to describe compatibility ("behaves like a Yealink SIP-T28P"), with no logos or faceplates. Add a note to the README.
 
-### Phase 7: Developer Helpers
-- [ ] Create different tunnels and routing plans between Asterisk and FreeSwitch lab instances.
-- [ ] Expose AMI, ARI on Asterisk
-- [ ] Expose 
+### Phase 7: Developer helpers (planned 2026-12-20, target v1.2.0-beta.1)
+
+Two things for people who build PBX setups, not only test phones against them:
+
+1. **Trunks between the lab PBXs.** Asterisk and FreeSWITCH connected by SIP trunks over
+   each transport, with dial plans that route between them. This tests calls that cross a
+   PBX-to-PBX hop: transcoding, SRTP on one side and RTP on the other, DTMF, transfers.
+2. **The PBXs' control APIs.** Asterisk AMI and ARI, and the FreeSWITCH event socket
+   (ESL), reachable from outside the containers, plus a **PBX console** panel in the app
+   to send commands and watch events next to the phones.
+
+#### 7.1 Trunks and routing
+
+Both PBXs use host networking on one IP, so a trunk can't be identified by source IP
+alone (the phones come from the same address). Trunks therefore authenticate:
+
+- **FreeSWITCH → Asterisk:** FreeSWITCH gateways (`lab/freeswitch/conf/sip_profiles/
+  internal/` or a separate `trunks` profile) **register** to Asterisk as `fs-trunk-<t>` with
+  a password; Asterisk has one endpoint per transport.
+- **Asterisk → FreeSWITCH:** Asterisk's `outbound_auth` to FreeSWITCH users
+  `ast-trunk-<t>` in a `trunks` context of the directory, so calls in are routed by the
+  trunk's dial plan, not as a phone.
+- A trunk header (`X-Lab-Trunk: udp|tcp|tls|srtp`) is added on each hop and logged, so a test can
+  tell which trunk carried a call.
+
+| Trunk `<t>` | Transport | Media | Asterisk side | FreeSWITCH side |
+|---|---|---|---|---|
+| `udp` | UDP | RTP | 5060 → 5090 | 5090 → 5060 |
+| `tcp` | TCP | RTP | 5060 → 5090 | 5090 → 5060 |
+| `tls` | TLS | SRTP (SDES) | 5061 → 5091 | 5091 → 5061 |
+| `g729` | UDP | RTP, G.729 only | forces transcoding on both PBXs | |
+
+Routing (the same on both PBXs, so a scenario can be mirrored):
+
+| Dial | Route |
+|---|---|
+| `6<n>100x` | to the other PBX's `100x` over trunk `n`: 1 UDP, 2 TCP, 3 TLS+SRTP, 4 G.729 |
+| `69196` … `69199` | the other PBX's echo, tone, DTMF readback, hold music (over UDP) |
+| `7100x` | a two-hop loop: to the other PBX, and back to this PBX's `100x` (two trunk hops, for latency and re-INVITE tests) |
+
+Things to test with it (scenarios `lab-trunks.yaml`): a call per trunk with the audio
+check both ways; codec change mid-call across the hop; DTMF (RFC 4733 and INFO) across
+the hop; blind and attended transfer of a cross-PBX call; hold and resume; BLF on the
+other PBX's extension (presence doesn't cross trunks: document it, don't fake it).
+
+#### 7.2 PBX APIs in the lab
+
+| API | Now | Phase 7 |
+|---|---|---|
+| Asterisk AMI | 127.0.0.1:5038, user `lab` / `lab-ami` | `LAB_BIND_IP:5038`, the same user, plus a read-only user `lab-ro` |
+| Asterisk ARI | off | `res_ari*` + `res_stasis*` on, `ari.conf` user `lab` / `lab-ari`, on the existing HTTP server (8088, `/ari`), a `lab-ari` Stasis app and an extension (`9190`) that sends calls into it |
+| FreeSWITCH ESL | 127.0.0.1:8021, password `ClueCon` | `LAB_BIND_IP:8021`, ACL for the lab network |
+
+These are lab passwords. When `LAB_BIND_IP` isn't loopback, `docs/lab.md` warns that
+anyone who can reach the host can control the PBXs.
+
+#### 7.3 PBX console in the app
+
+- **Config:** a new `[[pbx]]` list in `config.toml`: name, kind (`ami`, `ari`, `esl`), host,
+  port, user, TLS. Passwords in the keychain like accounts. Lab presets (`lab-ast-ami`,
+  `lab-ast-ari`, `lab-fs-esl`) with their passwords in memory, read-only like the other presets.
+- **Clients** in a new `internal/pbxapi` (no new dependencies if possible):
+  - AMI: TCP, `Action:` blocks, responses matched by `ActionID`, events as maps
+  - ESL: TCP, `auth`, `api`/`bgapi`, `event plain ALL` (or a filter)
+  - ARI: REST (`net/http`) plus the events WebSocket (`gobwas/ws`, already in the module
+    graph through diago)
+- **Panel** (a drawer like the SIP log, opened from the top bar): pick a connection,
+  connect, a command line with history and completions for common commands, the
+  response, and a live event list with a filter, pause and export to text. Presets for
+  the commands the lab docs mention: `pjsip show contacts`, check-sync per model, MWI,
+  `core show channels`, `sofia status`, originate a call to a phone.
+- **Linking to phones:** events that name a channel or a call ID link to the phone card and
+  its SIP log entry when one of our phones is on that call.
+- **Scenarios** (optional, cheap once the clients exist): a `pbx` target with `ami`,
+  `esl` and `ari` actions and an `expect_pbx_event` check, so scenarios can trigger
+  check-sync and MWI or originate calls without shelling out.
+
+#### 7.4 Steps
+
+- [ ] **7a Trunks:** pjsip trunk endpoints and registrations, FreeSWITCH gateways, the `trunks` contexts, `6<n>`/`7` routing on both PBXs; `make -C lab smoke` checks that the trunks are registered; lab tests and `scenarios/lab-trunks.yaml` (call per trunk, codec change, DTMF, transfers)
+- [ ] **7b Lab APIs:** bind AMI/ESL on `LAB_BIND_IP`, enable ARI with a Stasis test app, a read-only AMI user; `make -C lab status` shows them; docs/lab.md section with examples (`curl` for ARI, `nc`/`fs_cli` for AMI/ESL)
+- [ ] **7c `internal/pbxapi`:** AMI, ESL and ARI clients; unit tests against in-process fake servers; lab tests against both PBXs
+- [ ] **7d Config + service:** `[[pbx]]` connections, keychain passwords, lab presets, Manager methods (connect, command, events as Wails events), bindings
+- [ ] **7e PBX console panel:** UI, command presets, event filter, phone/call links; UI test
+- [ ] **7f Scenario steps (optional):** `pbx.ami` / `pbx.esl` / `pbx.ari`, `expect_pbx_event`; replace the shell-outs in the lab tests where it helps
+- [ ] **7g Docs + release:** user guide (PBX console), lab guide (trunks, APIs), developer guide; tag `v1.2.0-beta.1`
+
+#### 7.5 Open questions
+
+- One `trunks` SIP profile on FreeSWITCH (its own ports) or gateways on `internal`? A separate
+  profile keeps trunk calls out of the phones' context, but adds ports (5092/5093).
+- Should the console allow write commands on non-lab PBXs by default, or start read-only
+  with a per-connection switch? (Suggested: read-only unless switched on.)
+- ARI in the panel: a raw REST console, or a few built-in views (channels, bridges, endpoints)?
+
 ---
 
 ## 9. Risks
