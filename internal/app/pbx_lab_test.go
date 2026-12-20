@@ -142,5 +142,17 @@ func TestLabPBXConsole(t *testing.T) {
 		if r, err := m.PBXCommand("lab-ast-ari", "DELETE /channels/"+id); err != nil || !r.OK {
 			t.Fatalf("hang up: %+v %v", r, err)
 		}
+		// Let the channel leave the app before disconnecting (pbxapi ARI Close).
+		for deadline := time.Now().Add(5 * time.Second); ; {
+			if slices.ContainsFunc(m.PBXEvents("lab-ast-ari", 0), func(e PBXEvent) bool {
+				return e.Name == "StasisEnd" && e.Fields["channel.id"] == id
+			}) {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("no StasisEnd")
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
 	})
 }

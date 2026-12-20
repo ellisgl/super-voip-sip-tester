@@ -161,6 +161,9 @@ The app has a preset for each (`Lab Asterisk · AMI`, `… · AMI (read-only use
 changes**. Scenarios use them with `pbx_command` and `expect_pbx_event`
 (`scenarios/lab-pbx.yaml`). `make -C lab status` checks all three. They listen on
 `LAB_BIND_IP` with lab passwords: don't expose the lab to a network you don't trust.
+If connecting to ARI hangs while `GET /asterisk/info` answers, Asterisk has left the
+Stasis app stuck after an earlier connection (seen on Asterisk 24):
+`docker restart svst-asterisk`.
 
 ### Emulated desk phones
 

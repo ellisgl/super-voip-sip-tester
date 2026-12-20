@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/gobwas/ws"
@@ -31,6 +32,7 @@ type ariClient struct {
 	http *http.Client
 	root string // http(s)://host:port/ari
 	ws   net.Conn
+	last atomic.Int64 // when the last event arrived (unix ns)
 }
 
 func dialARI(ctx context.Context, c Config) (*ariClient, error) {
@@ -63,6 +65,10 @@ func dialARI(ctx context.Context, c Config) (*ariClient, error) {
 	dialer.Header = ws.HandshakeHeaderHTTP(http.Header{"Authorization": {a.auth()}})
 	conn, br, _, err := dialer.Dial(ctx, wsScheme+"://"+c.addr()+"/ari/events?"+q.Encode())
 	if err != nil {
+		var ne net.Error
+		if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()) {
+			return nil, fmt.Errorf("ARI events: no answer for Stasis app %q, though ARI answers: Asterisk may have left the app stuck after an earlier connection (restart Asterisk, or use another app name): %w", c.App, err)
+		}
 		return nil, fmt.Errorf("ARI events: %w", err)
 	}
 	if br != nil { // frames that came with the handshake: read them first
@@ -87,13 +93,25 @@ func (a *ariClient) auth() string {
 	return "Basic " + base64.StdEncoding.EncodeToString([]byte(a.cfg.User+":"+a.cfg.Password))
 }
 
-// Close says goodbye with a WebSocket close frame and waits (up to a second) for the
-// server's, reading what is still on the way. Dropping the TCP connection with unread
-// events makes it reset, and Asterisk (seen on 24.0) can then leave the Stasis app
-// stuck: every later connection to it hangs until Asterisk restarts.
+// Close waits for a quiet moment, says goodbye with a WebSocket close frame and waits
+// (up to a second) for the server's, reading what is still on the way. Closing while
+// Asterisk (seen on 24.0) is still writing events, or dropping the connection with
+// unread events (a reset), can leave its Stasis app stuck: every later connection to
+// that app hangs until Asterisk restarts.
 func (a *ariClient) Close() error {
 	var err error
 	if a.ws != nil {
+		// Asterisk races with itself when events are still being written as the socket
+		// closes (two writers fail, the app is never deactivated): close in a quiet moment.
+		for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); {
+			if time.Since(time.Unix(0, a.last.Load())) >= 300*time.Millisecond {
+				break
+			}
+			select {
+			case <-a.Done():
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
 		_ = a.ws.SetWriteDeadline(time.Now().Add(time.Second))
 		if werr := wsutil.WriteClientMessage(a.ws, ws.OpClose, ws.NewCloseFrameBody(ws.StatusNormalClosure, "")); werr == nil {
 			select {
@@ -118,6 +136,7 @@ func (a *ariClient) read() {
 			a.finish(err)
 			return
 		}
+		a.last.Store(time.Now().UnixNano())
 		a.emit(parseARIEvent(b))
 	}
 }

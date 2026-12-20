@@ -74,6 +74,7 @@ audio checks. See `PLAN.md` for the design and roadmap.
 - DHCP safety: never send DISCOVER/REQUEST/DECLINE/RELEASE on a host interface. Lab DHCP only on `LabDHCPSubnet`; INFORM is opt-in, one packet. No unit test sends DHCP.
 - Asterisk shows a contact's User-Agent only in `pjsip show contact`; its MWI needs `mailboxes` on the AOR; `res_pjsip_phoneprov_provider` needs an endpoint with a fixed transport.
 - FreeSWITCH presence NOTIFY bodies are ISO-8859-1: decode with a charset reader. Its check-sync is a reboot.
+- Asterisk 24 ARI: closing the events WebSocket while Asterisk is still writing events (or with a reset) can leave the Stasis app stuck: every later connection to it hangs until Asterisk restarts. `pbxapi` closes in a quiet moment with a close frame; tests wait for StasisEnd first. Don't probe ARI with curl.
 - gobwas/ws `Dial` can return frames read with the handshake in its `bufio.Reader`: read it before the conn (`pbxapi/ari.go`), or ARI's first event is lost.
 - FreeSWITCH's `show channels`/`show calls` come from its core DB, written asynchronously: right after CHANNEL_ANSWER the call may not be listed yet.
 - Lab trunks (Phase 7): FreeSWITCH profile `trunks` (5092/5093) registers gateways `ast-<t>` to Asterisk endpoints `fs-<t>`; Asterisk dials `PJSIP/<num>@fs-<t>` (the registered contact) and authenticates as FS user `ast-<t>` (`user_context` trunks). A pre-dial handler variable needs the `_` prefix to reach the callee channel.
