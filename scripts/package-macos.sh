@@ -54,8 +54,15 @@ dmgdir="$stage/dmg"
 mkdir -p "$dmgdir"
 mv "$app" "$dmgdir/"
 ln -s /Applications "$dmgdir/Applications"
-hdiutil create -volname "Super VoIP SIP Tester" -srcfolder "$dmgdir" -fs HFS+ -format UDZO -ov "$dmg"
-[ -n "${MACOS_SIGN_IDENTITY:-}" ] && codesign --force --timestamp --sign "$MACOS_SIGN_IDENTITY" "$dmg"
+# hdiutil sometimes fails with "Resource busy" (seen on CI runners): retry.
+for try in 1 2 3 4 5; do
+  hdiutil create -volname "Super VoIP SIP Tester" -srcfolder "$dmgdir" -fs HFS+ -format UDZO -ov "$dmg" && break
+  [ "$try" = 5 ] && exit 1
+  echo "hdiutil failed (try $try), retrying"; sleep $((try * 5))
+done
+if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
+  codesign --force --timestamp --sign "$MACOS_SIGN_IDENTITY" "$dmg"
+fi
 
 if [ -n "${MACOS_SIGN_IDENTITY:-}" ] && [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ] && [ -n "${APPLE_APP_PASSWORD:-}" ]; then
   xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
