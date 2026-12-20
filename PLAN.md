@@ -822,7 +822,7 @@ anyone who can reach the host can control the PBXs.
 - [x] **7c `internal/pbxapi`:** AMI, ESL and ARI clients; unit tests against in-process fake servers; lab tests against both PBXs
 - [x] **7d Config + service:** `[[pbx]]` connections, keychain passwords, lab presets, Manager methods (connect, command, events as Wails events), bindings
 - [x] **7e PBX console panel:** UI, command presets, event filter, read-only switch, ARI views (channels, bridges, endpoints), phone/call links; UI test
-- [ ] **7f Scenario steps (optional):** `pbx.ami` / `pbx.esl` / `pbx.ari`, `expect_pbx_event`; replace the shell-outs in the lab tests where it helps
+- [x] **7f Scenario steps:** `pbx_command` and `expect_pbx_event` (global steps naming a console connection), `scenarios/lab-pbx.yaml`; the emulated-phone lab test sends its FreeSWITCH events through `internal/pbxapi`
 - [ ] **7g Docs + release:** user guide (PBX console), lab guide (trunks, APIs), developer guide; tag `v1.2.0-beta.1`
 
 #### 7.5 Decisions (2026-12-20)

@@ -98,6 +98,10 @@ the action's main argument (shown first below). `line` is 1-based. Without it, a
 
 ### Actions
 
+`pbx_command` and `expect_pbx_event` (Phase 7) use the app's PBX console connections; a
+step connects when needed and a scenario closes the connections it opened. See
+`lab-pbx.yaml`.
+
 | Action | Arguments | |
 |---|---|---|
 | `wait` | **for** | Pause (no phone: `- wait: 2s`) |
@@ -113,6 +117,7 @@ the action's main argument (shown first below). `line` is 1-based. Without it, a
 | `press_key` | **key**, module | Emulated phone: press a key (BLF/presence/speed dial dial out; a ringing BLF key with `pickup` picks up; a line key answers or resumes; DND toggles) |
 | `dnd` | **on** | Emulated phone: do-not-disturb (calls get 486); turned off after the run |
 | `provision` | | Provisioned phone: fetch the files again and restart with them (check with `expect_provisioned`) |
+| `pbx_command` | **cmd**, **conn**, expect, ok | No phone. Sends a command on a PBX console connection (`lab-ast-ami`, `lab-ast-ari`, `lab-fs-esl`, or your own): the console's syntax, read-only unless the connection allows changes. Fails unless the PBX says OK (`ok: false`: unless it refuses, a read-only refusal included) and the answer contains `expect` |
 
 ### Expectations
 
@@ -139,6 +144,7 @@ Each waits up to `within` (default in brackets) for the condition, then fails wi
 | `expect_check_sync` (10s) | **action**, count, within | the PBX sent check-sync (`count` times, default 1); action `fetch`, `fetch+reboot`, `reboot`, `re-register` |
 | `expect_intercom` (5s) | within, line | a line was answered automatically as an intercom call |
 | `expect_sip` (5s) | **header**, contains, method, dir, status, within | the phone sent (`dir: out`) or got (`in`, default) a `method` request (default `INVITE`; with `status`, a response) during the run whose `header` contains the text; without `header`, the whole message must contain it |
+| `expect_pbx_event` (5s) | **name**, **conn**, contains, phone, within | No phone. Since the scenario started, `conn` got an event called `name` (case ignored) whose text contains `contains` and that is about phone `phone` (by Call-ID or channel name). Connect early (e.g. with a `pbx_command`): events from before the connection are not seen |
 | `expect_provisioned` (30s) | **status**, file, max_warnings, within | the last provisioning run: `usable` (default: `ok` or `warnings`), `ok`, `warnings` or `failed`; `file` was fetched; at most `max_warnings` warnings |
 
 ## svst-cli

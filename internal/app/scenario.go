@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 
 	"github.com/EllisGL/super-voip-sip-tester/internal/config"
+	"github.com/EllisGL/super-voip-sip-tester/internal/pbxapi"
 	"github.com/EllisGL/super-voip-sip-tester/internal/phone"
 	"github.com/EllisGL/super-voip-sip-tester/internal/scenario"
 	"github.com/EllisGL/super-voip-sip-tester/internal/siplog"
@@ -27,7 +28,35 @@ var scenarioSeq atomic.Int64
 var (
 	_ scenario.Host         = ScenarioHost{}
 	_ scenario.EmulatedHost = ScenarioHost{}
+	_ scenario.PBXHost      = ScenarioHost{}
 )
+
+// PBXOpen connects a PBX console connection for a scenario (opened: it wasn't open).
+func (h ScenarioHost) PBXOpen(conn string) (bool, error) {
+	if _, err := h.pbxSession(conn); err == nil {
+		return false, nil
+	}
+	if err := h.PBXConnect(conn); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (h ScenarioHost) PBXClose(conn string) { h.PBXDisconnect(conn) }
+
+func (h ScenarioHost) PBXRun(conn, cmd string) (pbxapi.Response, error) {
+	return h.PBXCommand(conn, cmd)
+}
+
+func (h ScenarioHost) PBXEventsSince(conn string, since int64) []scenario.PBXEvent {
+	var out []scenario.PBXEvent
+	for _, e := range h.PBXEvents(conn, 0) {
+		if e.Time >= since {
+			out = append(out, scenario.PBXEvent{Time: e.Time, Name: e.Name, Fields: e.Fields, Raw: e.Raw, Phones: e.Phones})
+		}
+	}
+	return out
+}
 
 func (h ScenarioHost) Setup(refs []scenario.PhoneRef) ([]string, func(), error) {
 	m := h.Manager

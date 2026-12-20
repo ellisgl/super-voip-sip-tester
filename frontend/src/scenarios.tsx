@@ -158,7 +158,8 @@ export function ScenarioPanel(props: { close: () => void }) {
               <details class="hint scen-help">
                 <summary>✓ {check.scenarios.length} scenario{check.scenarios.length === 1 ? "" : "s"} · step reference</summary>
                 <div><b>Actions</b>: dial, answer, hangup, hold, unhold, send_dtmf, transfer, attended_transfer, reinvite, auto_answer, early_media, wait</div>
-                <div><b>Checks</b>: expect_registered, expect_registration, expect_ringing, expect_ringback, expect_connected, expect_held, expect_idle, expect_audio, expect_early_media, expect_dtmf, expect_codec, expect_mos, expect_transfer, expect_timer</div>
+                <div><b>Checks</b>: expect_registered, expect_registration, expect_ringing, expect_ringback, expect_connected, expect_held, expect_idle, expect_audio, expect_early_media, expect_dtmf, expect_codec, expect_mos, expect_transfer, expect_timer, expect_sip</div>
+                <div><b>PBX</b> (no phone): pbx_command, expect_pbx_event — on a PBX console connection (conn: lab-ast-ami…)</div>
                 <div>Variables: <code>{"${b.ext}"}</code>, <code>{"${b.uri}"}</code>, <code>{"${env.NAME}"}</code>. Full reference: scenarios/README.md</div>
               </details>
             )}

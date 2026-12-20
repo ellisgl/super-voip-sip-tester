@@ -152,7 +152,11 @@ var specs = map[string]spec{
 	"expect_intercom":     {expect: true, within: 5 * time.Second, args: args("within", within, "line", line)},
 	"expect_sip":          {expect: true, within: 5 * time.Second, primary: "header", args: args("method", str, "dir", argSpec{kind: kEnum, enum: []string{"in", "out"}}, "header", str, "contains", str, "status", argSpec{kind: kInt}, "within", within)},
 	"provision":           {},
-	"expect_provisioned":  {expect: true, within: 30 * time.Second, primary: "status", args: args("status", argSpec{kind: kEnum, enum: []string{"usable", "ok", "warnings", "failed"}}, "file", str, "max_warnings", argSpec{kind: kInt}, "within", within)},
+
+	// PBX console connections (Phase 7): global steps, the connection is named.
+	"pbx_command":        {global: true, primary: "cmd", required: []string{"conn", "cmd"}, args: args("conn", str, "cmd", str, "expect", str, "ok", boolean)},
+	"expect_pbx_event":   {global: true, expect: true, within: 5 * time.Second, primary: "name", required: []string{"conn"}, args: args("conn", str, "name", str, "contains", str, "phone", str, "within", within)},
+	"expect_provisioned": {expect: true, within: 30 * time.Second, primary: "status", args: args("status", argSpec{kind: kEnum, enum: []string{"usable", "ok", "warnings", "failed"}}, "file", str, "max_warnings", argSpec{kind: kInt}, "within", within)},
 }
 
 var lamps = []string{"off", "idle", "ringing", "busy", "held", "offline", "on", "error"}

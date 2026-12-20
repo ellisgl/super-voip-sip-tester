@@ -1,0 +1,45 @@
+# PBX console steps (Phase 7): the lab's Asterisk AMI and ARI and the FreeSWITCH event
+# socket (docs/lab.md "PBX APIs"), through the app's PBX console connections. They are
+# read-only (the lab presets start that way), so these steps only look: commands that
+# read, events, and a change the connection must refuse. A step connects when needed;
+# connections a scenario opened are closed at its end.
+---
+name: AMI and ARI see a call
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-ast-udp, account: lab-1002, auto_answer: true }
+steps:
+  - pbx_command: { conn: lab-ast-ami, cmd: core show version, expect: Asterisk }
+  - a.dial: ${b.ext}
+  - both.expect_connected
+  - expect_pbx_event: { conn: lab-ast-ami, name: Newchannel, phone: a }
+  - expect_pbx_event: { conn: lab-ast-ami, name: BridgeEnter, contains: "PJSIP/${b.ext}-" }
+  - pbx_command: { conn: lab-ast-ami, cmd: core show channels, expect: "PJSIP/${a.ext}-" }
+  - pbx_command: { conn: lab-ast-ari, cmd: GET /channels, expect: "PJSIP/${b.ext}-" }
+  - a.hangup
+  - expect_pbx_event: { conn: lab-ast-ami, name: Hangup, phone: b }
+  - all.expect_idle
+---
+name: A read-only connection refuses changes
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+steps:
+  - a.expect_registered
+  - pbx_command: { conn: lab-ast-ami, cmd: "Originate Channel=Local/9196@lab Application=Wait Data=1", ok: false }
+  - pbx_command: { conn: lab-ast-ari, cmd: "DELETE /channels/none", ok: false }
+  - pbx_command: { conn: lab-fs-esl, cmd: "originate loopback/9196/default &park", ok: false }
+  - pbx_command: { conn: lab-ast-ami-ro, cmd: CoreShowChannels }
+---
+name: The FreeSWITCH event socket sees a call
+phones:
+  a: { profile: lab-fs-udp, account: lab-1001 }
+  b: { profile: lab-fs-udp, account: lab-1002, auto_answer: true }
+steps:
+  - pbx_command: { conn: lab-fs-esl, cmd: sofia status, expect: "trunks::ast-udp" }
+  - a.dial: ${b.ext}
+  - both.expect_connected
+  - expect_pbx_event: { conn: lab-fs-esl, name: CHANNEL_ANSWER, phone: b }
+  - pbx_command: { conn: lab-fs-esl, cmd: show registrations, expect: "${b.ext}," }
+  - a.hangup
+  - expect_pbx_event: { conn: lab-fs-esl, name: CHANNEL_HANGUP_COMPLETE, phone: a }
+  - all.expect_idle

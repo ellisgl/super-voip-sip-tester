@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/EllisGL/super-voip-sip-tester/internal/pbxapi"
 	"github.com/EllisGL/super-voip-sip-tester/internal/phone"
 	"github.com/EllisGL/super-voip-sip-tester/internal/siplog"
 )
@@ -20,6 +21,27 @@ import (
 // messages (Result.SIP) before cleanup removes its phones.
 type SIPSource interface {
 	SIPMessages(ids []string, since int64) []siplog.Message
+}
+
+// PBXHost is an optional Host interface for the pbx_command and expect_pbx_event steps:
+// the PBX console's connections (Phase 7).
+type PBXHost interface {
+	// PBXOpen connects conn if it isn't; opened says the scenario connected it.
+	PBXOpen(conn string) (opened bool, err error)
+	PBXClose(conn string)
+	// PBXRun sends a command; read-only connections refuse changes.
+	PBXRun(conn, cmd string) (pbxapi.Response, error)
+	// PBXEventsSince returns conn's events received at or after since (unix µs).
+	PBXEventsSince(conn string, since int64) []PBXEvent
+}
+
+// PBXEvent is a PBX event and the phones (IDs) it is about.
+type PBXEvent struct {
+	Time   int64
+	Name   string
+	Fields map[string]string
+	Raw    string
+	Phones []string
 }
 
 // Host is what a scenario drives: the app's Manager (through an adapter) or a fake.
@@ -140,6 +162,7 @@ type runner struct {
 	start time.Time
 	mu    sync.Mutex
 	res   *Result
+	pbx   map[string]bool // PBX connections this scenario opened (closed at the end)
 }
 
 func (r *runner) update() {
@@ -215,6 +238,13 @@ func (r *runner) run(ctx context.Context) {
 			r.mu.Lock()
 			r.res.SIP = msgs
 			r.mu.Unlock()
+		}()
+	}
+	if ph, ok := r.h.(PBXHost); ok {
+		defer func() {
+			for c := range r.pbx {
+				ph.PBXClose(c)
+			}
 		}()
 	}
 	if err := r.ready(ctx); err != nil {
@@ -476,6 +506,12 @@ func (r *runner) step(ctx context.Context, st Step) (string, error) {
 		d, _ := parseDur(v)
 		sleep(ctx, d)
 		return "", nil
+	}
+	switch st.Action {
+	case "pbx_command":
+		return r.pbxCommand(st)
+	case "expect_pbx_event":
+		return r.expectPBXEvent(ctx, st, sp)
 	}
 	if sp.expect {
 		return r.expect(ctx, st, sp)
@@ -1101,4 +1137,143 @@ func sipHeader(raw, name string) []string {
 		}
 	}
 	return out
+}
+
+// ---- PBX console steps (Phase 7) ----
+
+func (r *runner) pbxConn(st Step) (PBXHost, string, error) {
+	ph, ok := r.h.(PBXHost)
+	if !ok {
+		return nil, "", fmt.Errorf("%s: this runner has no PBX connections", st.Action)
+	}
+	conn, err := r.arg(st, "conn", "")
+	if err != nil {
+		return nil, "", err
+	}
+	opened, err := ph.PBXOpen(conn)
+	if err != nil {
+		return nil, "", fmt.Errorf("connect %s: %w", conn, err)
+	}
+	if opened {
+		if r.pbx == nil {
+			r.pbx = map[string]bool{}
+		}
+		r.pbx[conn] = true
+		r.logf("connected to %s", conn)
+	}
+	return ph, conn, nil
+}
+
+func (r *runner) pbxCommand(st Step) (string, error) {
+	ph, conn, err := r.pbxConn(st)
+	if err != nil {
+		return "", err
+	}
+	cmd, err := r.arg(st, "cmd", "")
+	if err != nil {
+		return "", err
+	}
+	want, err := r.arg(st, "expect", "")
+	if err != nil {
+		return "", err
+	}
+	okArg, _ := r.arg(st, "ok", "true")
+	wantOK := okArg != "false"
+	resp, err := ph.PBXRun(conn, cmd)
+	var ro *pbxapi.ErrReadOnly
+	if errors.As(err, &ro) && !wantOK {
+		return "refused: " + ro.Why, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	all := resp.Text
+	for k, v := range resp.Fields {
+		all += "\n" + k + ": " + v
+	}
+	for _, e := range resp.Events {
+		all += "\n" + e.Raw
+	}
+	first := strings.TrimSpace(resp.Text)
+	if i := strings.IndexByte(first, '\n'); i >= 0 {
+		first = first[:i] + " …"
+	}
+	if first == "" {
+		first = fmt.Sprintf("%d fields, %d items", len(resp.Fields), len(resp.Events))
+	}
+	r.logf("%s> %s\n%s", conn, cmd, strings.TrimRight(all, "\n"))
+	if resp.OK != wantOK {
+		if wantOK {
+			return first, fmt.Errorf("the PBX refused it: %s", first)
+		}
+		return first, fmt.Errorf("the PBX accepted it")
+	}
+	if want != "" && !strings.Contains(all, want) {
+		return first, fmt.Errorf("the answer has no %q", want)
+	}
+	return first, nil
+}
+
+func (r *runner) expectPBXEvent(ctx context.Context, st Step, sp spec) (string, error) {
+	ph, conn, err := r.pbxConn(st)
+	if err != nil {
+		return "", err
+	}
+	wait := sp.within
+	if v, err := r.arg(st, "within", ""); err != nil {
+		return "", err
+	} else if v != "" {
+		wait, _ = parseDur(v)
+	}
+	name, err := r.arg(st, "name", "")
+	if err != nil {
+		return "", err
+	}
+	contains, err := r.arg(st, "contains", "")
+	if err != nil {
+		return "", err
+	}
+	alias, err := r.arg(st, "phone", "")
+	if err != nil {
+		return "", err
+	}
+	phoneID := ""
+	if alias != "" {
+		if phoneID = r.ids[alias]; phoneID == "" {
+			return "", fmt.Errorf("phone: unknown phone %q", alias)
+		}
+	}
+	what := "an event"
+	if name != "" {
+		what = name
+	}
+	if contains != "" {
+		what += " with " + strconv.Quote(contains)
+	}
+	if alias != "" {
+		what += " about " + alias
+	}
+	deadline := time.Now().Add(wait)
+	for {
+		n := 0
+		for _, e := range ph.PBXEventsSince(conn, r.start.UnixMicro()) {
+			n++
+			if name != "" && !strings.EqualFold(e.Name, name) {
+				continue
+			}
+			if contains != "" && !strings.Contains(e.Raw, contains) {
+				continue
+			}
+			if phoneID != "" && !slices.Contains(e.Phones, phoneID) {
+				continue
+			}
+			return fmt.Sprintf("%s at %.3fs", e.Name, float64(e.Time-r.start.UnixMicro())/1e6), nil
+		}
+		if time.Now().After(deadline) {
+			return "", fmt.Errorf("no %s within %s (%d events from %s)", what, wait, n, conn)
+		}
+		if sleep(ctx, 100*time.Millisecond); ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+	}
 }

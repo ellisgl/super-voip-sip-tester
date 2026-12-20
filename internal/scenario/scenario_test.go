@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/EllisGL/super-voip-sip-tester/internal/config"
+	"github.com/EllisGL/super-voip-sip-tester/internal/pbxapi"
 	"github.com/EllisGL/super-voip-sip-tester/internal/phone"
 )
 
@@ -408,5 +409,85 @@ func TestSIPHeader(t *testing.T) {
 	}
 	if _, err := Parse([]byte("name: s\nphones: {a: A}\nsteps:\n  - a.expect_sip: { header: X-Lab-Trunk, contains: udp, dir: in }\n"), "s.yaml"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// fakePBX adds the PBX console steps to the fake host.
+type fakePBX struct {
+	*fake
+	open   map[string]bool
+	closed []string
+	cmds   []string
+}
+
+func (f *fakePBX) PBXOpen(c string) (bool, error) {
+	if c == "nope" {
+		return false, fmt.Errorf("no PBX connection %q", c)
+	}
+	was := f.open[c]
+	f.open[c] = true
+	return !was, nil
+}
+func (f *fakePBX) PBXClose(c string) { f.closed = append(f.closed, c); delete(f.open, c) }
+func (f *fakePBX) PBXRun(c, cmd string) (pbxapi.Response, error) {
+	f.cmds = append(f.cmds, c+"> "+cmd)
+	if strings.HasPrefix(cmd, "Originate") {
+		return pbxapi.Response{}, &pbxapi.ErrReadOnly{Why: "Originate is not a read action"}
+	}
+	return pbxapi.Response{OK: true, Text: "PJSIP/1001-0001 Up\nPJSIP/1002-0002 Up"}, nil
+}
+func (f *fakePBX) PBXEventsSince(c string, since int64) []PBXEvent {
+	return []PBXEvent{
+		{Time: since, Name: "Newchannel", Raw: "Event: Newchannel\nChannel: PJSIP/1001-0001", Phones: []string{"p1"}},
+		{Time: since + 1, Name: "Hangup", Raw: "Event: Hangup\nChannel: PJSIP/1002-0002", Phones: []string{"p2"}},
+	}
+}
+
+func TestRunPBXSteps(t *testing.T) {
+	f := &fakePBX{fake: newFake(), open: map[string]bool{"lab-fs-esl": true}}
+	sc := parseOne(t, `
+name: pbx
+phones: { a: "Phone 1", b: "Phone 2" }
+steps:
+  - pbx_command: { conn: lab-ast-ami, cmd: core show channels, expect: "PJSIP/${a.ext}-" }
+  - pbx_command: { conn: lab-ast-ami, cmd: "Originate Channel=Local/1@lab", ok: false }
+  - expect_pbx_event: { conn: lab-ast-ami, name: Newchannel, phone: a }
+  - expect_pbx_event: { conn: lab-fs-esl, name: hangup, contains: "PJSIP/${b.ext}-", phone: b }
+`)
+	res := Run(context.Background(), f, sc, Options{Poll: time.Millisecond})
+	if res.Status != Pass {
+		t.Fatalf("%s: %s\n%s", res.Status, res.Error, strings.Join(res.Log, "\n"))
+	}
+	if res.Steps[1].Detail != "refused: Originate is not a read action" {
+		t.Errorf("refusal detail %q", res.Steps[1].Detail)
+	}
+	// Only the connection the scenario opened is closed.
+	if len(f.closed) != 1 || f.closed[0] != "lab-ast-ami" {
+		t.Errorf("closed %v", f.closed)
+	}
+
+	for _, c := range []struct{ step, want string }{
+		{`pbx_command: { conn: lab-ast-ami, cmd: core show channels, expect: "PJSIP/9999-" }`, `the answer has no "PJSIP/9999-"`},
+		{`pbx_command: { conn: lab-ast-ami, cmd: "Originate Channel=x" }`, "read-only"},
+		{`pbx_command: { conn: lab-ast-ami, cmd: status, ok: false }`, "the PBX accepted it"},
+		{`expect_pbx_event: { conn: lab-ast-ami, name: Newchannel, phone: b, within: 50ms }`, "no Newchannel about b within 50ms (2 events"},
+		{`pbx_command: { conn: nope, cmd: status }`, `connect nope`},
+	} {
+		sc := parseOne(t, "name: x\nphones: { a: \"Phone 1\", b: \"Phone 2\" }\nsteps:\n  - "+c.step+"\n")
+		res := Run(context.Background(), &fakePBX{fake: newFake(), open: map[string]bool{}}, sc, Options{Poll: time.Millisecond})
+		if res.Status != Fail || !strings.Contains(res.Steps[0].Error, c.want) {
+			t.Errorf("%s: %s %q", c.step, res.Status, res.Steps[0].Error)
+		}
+	}
+	// Without a PBX host the steps fail clearly; a phone target is refused when parsing.
+	res = Run(context.Background(), newFake(), parseOne(t, "name: x\nphones: { a: \"Phone 1\" }\nsteps:\n  - pbx_command: { conn: c, cmd: status }\n"), Options{Poll: time.Millisecond})
+	if !strings.Contains(res.Steps[0].Error, "no PBX connections") {
+		t.Errorf("no host: %q", res.Steps[0].Error)
+	}
+	if _, err := Parse([]byte("name: x\nphones: { a: \"Phone 1\" }\nsteps:\n  - a.pbx_command: { conn: c, cmd: status }\n"), "x.yaml"); err == nil || !strings.Contains(err.Error(), "takes no phone") {
+		t.Errorf("phone target: %v", err)
+	}
+	if _, err := Parse([]byte("name: x\nphones: { a: \"Phone 1\" }\nsteps:\n  - expect_pbx_event: Newchannel\n"), "x.yaml"); err == nil || !strings.Contains(err.Error(), "conn") {
+		t.Errorf("missing conn: %v", err)
 	}
 }
