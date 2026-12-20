@@ -12,6 +12,11 @@
   <X-PRE-PROCESS cmd="set" data="internal_ws_port=5066"/>
   <X-PRE-PROCESS cmd="set" data="internal_wss_port=7443"/>
   <X-PRE-PROCESS cmd="set" data="lab_tls_dir=/lab/tls"/>
+  <!-- Trunks to Asterisk (Phase 7): profile "trunks" -->
+  <X-PRE-PROCESS cmd="set" data="trunks_sip_port=5092"/>
+  <X-PRE-PROCESS cmd="set" data="trunks_tls_port=5093"/>
+  <X-PRE-PROCESS cmd="set" data="asterisk_sip_port=5060"/>
+  <X-PRE-PROCESS cmd="set" data="asterisk_tls_port=5061"/>
 
   <!-- G729 is passthrough-only in open-source FreeSWITCH (no transcoding) -->
   <X-PRE-PROCESS cmd="set" data="global_codec_prefs=OPUS,G722,PCMU,PCMA,G729"/>

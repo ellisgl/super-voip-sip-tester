@@ -817,7 +817,7 @@ anyone who can reach the host can control the PBXs.
 
 #### 7.4 Steps
 
-- [ ] **7a Trunks:** pjsip trunk endpoints and registrations, the FreeSWITCH `trunks` profile (5092/5093) and gateways, the `trunks` contexts, `6<n>`/`7` routing on both PBXs; `make -C lab smoke` checks that the trunks are registered; lab tests and `scenarios/lab-trunks.yaml` (call per trunk, codec change, DTMF, transfers)
+- [x] **7a Trunks:** pjsip trunk endpoints and registrations, the FreeSWITCH `trunks` profile (5092/5093) and gateways, the `trunks` contexts, `6<n>`/`7` routing on both PBXs; `make -C lab smoke` checks that the trunks are registered; lab tests and `scenarios/lab-trunks.yaml` (call per trunk, codec change, DTMF, transfers)
 - [ ] **7b Lab APIs:** bind AMI/ESL on `LAB_BIND_IP`, enable ARI with a Stasis test app, a read-only AMI user; `make -C lab status` shows them; docs/lab.md section with examples (`curl` for ARI, `nc`/`fs_cli` for AMI/ESL)
 - [ ] **7c `internal/pbxapi`:** AMI, ESL and ARI clients; unit tests against in-process fake servers; lab tests against both PBXs
 - [ ] **7d Config + service:** `[[pbx]]` connections, keychain passwords, lab presets, Manager methods (connect, command, events as Wails events), bindings
@@ -831,6 +831,12 @@ anyone who can reach the host can control the PBXs.
   calls and settings away from the phones' `internal` profile and its tests.
 - The console is read-only by default, with a per-connection switch (on for the lab presets).
 - ARI gets built-in views (channels, bridges, endpoints), not a raw REST console, for now.
+
+### Phase 8: Code / DX enhancement (v1.2.0-beta.2)
+- Add code comments, so people new to the languages used can easily follow
+- Find / Fix potenial bugs and security issues
+- Find and implement potential optimizations
+- Protect the main branch and force PRs
 
 ---
 
@@ -856,3 +862,7 @@ anyone who can reach the host can control the PBXs.
 - Report upstream to diago: legacy `RTP/SAVPF` profile, WS remote-target pinning (outgoing and incoming), WebRTC DTMF payload type fixed at 101, WebRTC re-INVITE (hold) re-running ICE/DTLS; to sipgo: connection dial timeout
 - Linux packaging: releases use the cgo build (GTK4/WebKitGTK 6); the purego build stays experimental
 - Code signing: macOS Developer ID and a Windows certificate are optional secrets in `release.yml`; without them macOS builds are ad-hoc signed (Gatekeeper asks once) and Windows shows SmartScreen
+- See about getting sponsorship from (LOL):
+  - [ ] Aastra Technologies
+  - [ ] Cisco
+  - 

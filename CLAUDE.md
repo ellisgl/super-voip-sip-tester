@@ -73,3 +73,4 @@ audio checks. See `PLAN.md` for the design and roadmap.
 - DHCP safety: never send DISCOVER/REQUEST/DECLINE/RELEASE on a host interface. Lab DHCP only on `LabDHCPSubnet`; INFORM is opt-in, one packet. No unit test sends DHCP.
 - Asterisk shows a contact's User-Agent only in `pjsip show contact`; its MWI needs `mailboxes` on the AOR; `res_pjsip_phoneprov_provider` needs an endpoint with a fixed transport.
 - FreeSWITCH presence NOTIFY bodies are ISO-8859-1: decode with a charset reader. Its check-sync is a reboot.
+- Lab trunks (Phase 7): FreeSWITCH profile `trunks` (5092/5093) registers gateways `ast-<t>` to Asterisk endpoints `fs-<t>`; Asterisk dials `PJSIP/<num>@fs-<t>` (the registered contact) and authenticates as FS user `ast-<t>` (`user_context` trunks). A pre-dial handler variable needs the `_` prefix to reach the callee channel.

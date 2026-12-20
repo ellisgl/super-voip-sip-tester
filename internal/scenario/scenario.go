@@ -150,6 +150,7 @@ var specs = map[string]spec{
 	"expect_subscription": {expect: true, within: 10 * time.Second, primary: "event", args: args("event", argSpec{kind: kEnum, enum: []string{"dialog", "presence", "message-summary"}}, "target", str, "status", argSpec{kind: kEnum, enum: []string{"active", "pending", "failed", "terminated"}}, "within", within)},
 	"expect_check_sync":   {expect: true, within: 10 * time.Second, primary: "action", args: args("action", argSpec{kind: kEnum, enum: []string{"fetch", "fetch+reboot", "reboot", "re-register"}}, "count", argSpec{kind: kInt}, "within", within)},
 	"expect_intercom":     {expect: true, within: 5 * time.Second, args: args("within", within, "line", line)},
+	"expect_sip":          {expect: true, within: 5 * time.Second, primary: "header", args: args("method", str, "dir", argSpec{kind: kEnum, enum: []string{"in", "out"}}, "header", str, "contains", str, "status", argSpec{kind: kInt}, "within", within)},
 	"provision":           {},
 	"expect_provisioned":  {expect: true, within: 30 * time.Second, primary: "status", args: args("status", argSpec{kind: kEnum, enum: []string{"usable", "ok", "warnings", "failed"}}, "file", str, "max_warnings", argSpec{kind: kInt}, "within", within)},
 }
@@ -670,8 +671,8 @@ func (p *parser) step(n *yaml.Node, known map[string]bool, order []string) (Step
 			return st, false
 		}
 	}
-	if f := st.Args["from"]; f != "" && f != "peer" && !known[f] && !strings.Contains(f, "${") {
-		p.fail(key, "%s: from: unknown phone %q (or peer)", st.Action, f)
+	if f := st.Args["from"]; f != "" && f != "peer" && !(f == "echo" && st.Action == "expect_audio") && !known[f] && !strings.Contains(f, "${") {
+		p.fail(key, "%s: from: unknown phone %q (or peer, echo)", st.Action, f)
 		return st, false
 	}
 	return st, true

@@ -48,6 +48,45 @@
     </condition>
   </extension>
 
+  <!-- Trunks to Asterisk (Phase 7): 6<n>100x calls Asterisk's 100x over trunk n
+       (1 UDP, 2 TCP, 3 TLS+SRTP, 4 G.729); 6919x its service numbers; 7100x out to
+       Asterisk and back to our own 100x (two hops). Profile "trunks", trunks.xml. -->
+  <extension name="trunk_out_udp">
+    <condition field="destination_number" expression="^61(100[1-8])$">
+      <action application="set" data="hangup_after_bridge=true"/>
+      <action application="bridge" data="{sip_h_X-Lab-Trunk=udp}sofia/gateway/ast-udp/$1"/>
+    </condition>
+  </extension>
+  <extension name="trunk_out_tcp">
+    <condition field="destination_number" expression="^62(100[1-8])$">
+      <action application="set" data="hangup_after_bridge=true"/>
+      <action application="bridge" data="{sip_h_X-Lab-Trunk=tcp}sofia/gateway/ast-tcp/$1"/>
+    </condition>
+  </extension>
+  <extension name="trunk_out_tls">
+    <condition field="destination_number" expression="^63(100[1-8])$">
+      <action application="set" data="hangup_after_bridge=true"/>
+      <action application="bridge" data="{sip_h_X-Lab-Trunk=tls,rtp_secure_media=mandatory:AES_CM_128_HMAC_SHA1_80}sofia/gateway/ast-tls/$1"/>
+    </condition>
+  </extension>
+  <extension name="trunk_out_g729">
+    <condition field="destination_number" expression="^64(100[1-8])$">
+      <action application="set" data="hangup_after_bridge=true"/>
+      <action application="bridge" data="{sip_h_X-Lab-Trunk=g729,absolute_codec_string=G729}sofia/gateway/ast-g729/$1"/>
+    </condition>
+  </extension>
+  <extension name="trunk_out_services">
+    <condition field="destination_number" expression="^6(919[5-9])$">
+      <action application="bridge" data="{sip_h_X-Lab-Trunk=udp}sofia/gateway/ast-udp/$1"/>
+    </condition>
+  </extension>
+  <extension name="trunk_out_loop">
+    <condition field="destination_number" expression="^(7100[1-8])$">
+      <action application="set" data="hangup_after_bridge=true"/>
+      <action application="bridge" data="{sip_h_X-Lab-Trunk=udp}sofia/gateway/ast-udp/$1"/>
+    </condition>
+  </extension>
+
   <extension name="lab_echo">
     <condition field="destination_number" expression="^9196$">
       <action application="answer"/>

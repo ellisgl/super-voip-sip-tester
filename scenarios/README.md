@@ -126,7 +126,7 @@ Each waits up to `within` (default in brackets) for the condition, then fails wi
 | `expect_ringback` (5s) | within, line | our call is ringing at the far end |
 | `expect_connected` / `expect_held` (5s) | within, line | the line is connected / on hold (by us) |
 | `expect_idle` (5s) | **last**, within, line | the line is idle; `last` must appear in how the call ended |
-| `expect_audio` (5s) | **from**, tx, within, line | the beacon is heard now: `from: peer` (default: any of our phones) or an alias. With `tx: true` (default), the far end must hear us too. Only works when the far end is one of our phones |
+| `expect_audio` (5s) | **from**, tx, within, line | the beacon is heard now: `from: peer` (default: any of our phones) or an alias, or `from: echo` (our own beacon coming back, e.g. from the echo test `9196`). With `tx: true` (default), the far end must hear us too (or echo it) |
 | `expect_early_media` (5s) | **from**, within, line | beacon heard as early media (before the answer) |
 | `expect_dtmf` (5s) | **digits**, method, within, line | digits received (`method`: `any`, `rfc4733`, `inband`, `info`) |
 | `expect_codec` (5s) | **codec**, within, line | the call uses this codec |
@@ -138,6 +138,7 @@ Each waits up to `within` (default in brackets) for the condition, then fails wi
 | `expect_subscription` (10s) | **event**, target, status, within | a SUBSCRIBE (`dialog`, `presence`, `message-summary`) is `active` (or the given status) |
 | `expect_check_sync` (10s) | **action**, count, within | the PBX sent check-sync (`count` times, default 1); action `fetch`, `fetch+reboot`, `reboot`, `re-register` |
 | `expect_intercom` (5s) | within, line | a line was answered automatically as an intercom call |
+| `expect_sip` (5s) | **header**, contains, method, dir, status, within | the phone sent (`dir: out`) or got (`in`, default) a `method` request (default `INVITE`; with `status`, a response) during the run whose `header` contains the text; without `header`, the whole message must contain it |
 | `expect_provisioned` (30s) | **status**, file, max_warnings, within | the last provisioning run: `usable` (default: `ok` or `warnings`), `ok`, `warnings` or `failed`; `file` was fetched; at most `max_warnings` warnings |
 
 ## svst-cli

@@ -397,3 +397,16 @@ steps:
 		t.Errorf("no model: %v", err)
 	}
 }
+
+func TestSIPHeader(t *testing.T) {
+	raw := "INVITE sip:1002@h SIP/2.0\r\nVia: SIP/2.0/UDP x\r\nx-lab-trunk: tls\r\nAlert-Info: a\r\nAlert-Info: b\r\n\r\nX-Lab-Trunk: body\r\n"
+	if v := sipHeader(raw, "X-Lab-Trunk"); len(v) != 1 || v[0] != "tls" {
+		t.Errorf("X-Lab-Trunk %q", v)
+	}
+	if v := sipHeader(raw, "alert-info"); len(v) != 2 {
+		t.Errorf("Alert-Info %q", v)
+	}
+	if _, err := Parse([]byte("name: s\nphones: {a: A}\nsteps:\n  - a.expect_sip: { header: X-Lab-Trunk, contains: udp, dir: in }\n"), "s.yaml"); err != nil {
+		t.Fatal(err)
+	}
+}

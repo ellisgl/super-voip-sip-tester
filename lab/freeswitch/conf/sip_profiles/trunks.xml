@@ -1,0 +1,89 @@
+<!-- svst lab trunks to Asterisk (Phase 7): UDP/TCP 5092, TLS 5093.
+     Kept apart from "internal" (the phones' profile) so trunk settings never change the
+     phone tests. Calls from Asterisk authenticate as directory users ast-<t> and land in
+     the "trunks" dial plan context; calls to Asterisk go out through the gateways below,
+     which register to Asterisk as fs-<t> (endpoints in lab/asterisk/etc/pjsip.conf). -->
+<profile name="trunks">
+  <gateways>
+    <gateway name="ast-udp">
+      <param name="proxy" value="$${lab_bind_ip}:$${asterisk_sip_port}"/>
+      <param name="username" value="fs-udp"/>
+      <param name="password" value="lab-trunk"/>
+      <param name="register" value="true"/>
+      <param name="register-transport" value="udp"/>
+      <param name="expire-seconds" value="120"/>
+      <param name="retry-seconds" value="5"/>
+      <param name="caller-id-in-from" value="false"/>
+    </gateway>
+    <gateway name="ast-tcp">
+      <param name="proxy" value="$${lab_bind_ip}:$${asterisk_sip_port}"/>
+      <param name="username" value="fs-tcp"/>
+      <param name="password" value="lab-trunk"/>
+      <param name="register" value="true"/>
+      <param name="register-transport" value="tcp"/>
+      <param name="expire-seconds" value="120"/>
+      <param name="retry-seconds" value="5"/>
+      <param name="caller-id-in-from" value="false"/>
+    </gateway>
+    <gateway name="ast-tls">
+      <param name="proxy" value="$${lab_bind_ip}:$${asterisk_tls_port}"/>
+      <param name="username" value="fs-tls"/>
+      <param name="password" value="lab-trunk"/>
+      <param name="register" value="true"/>
+      <param name="register-transport" value="tls"/>
+      <param name="expire-seconds" value="120"/>
+      <param name="retry-seconds" value="5"/>
+      <param name="caller-id-in-from" value="false"/>
+    </gateway>
+    <gateway name="ast-g729">
+      <param name="proxy" value="$${lab_bind_ip}:$${asterisk_sip_port}"/>
+      <param name="username" value="fs-g729"/>
+      <param name="password" value="lab-trunk"/>
+      <param name="register" value="true"/>
+      <param name="register-transport" value="udp"/>
+      <param name="expire-seconds" value="120"/>
+      <param name="retry-seconds" value="5"/>
+      <param name="caller-id-in-from" value="false"/>
+    </gateway>
+  </gateways>
+  <domains>
+    <domain name="all" alias="false" parse="false"/>
+  </domains>
+  <settings>
+    <param name="context" value="trunks"/>
+    <param name="dialplan" value="XML"/>
+    <param name="user-agent-string" value="svst-lab (FreeSWITCH trunks)"/>
+    <param name="sip-trace" value="yes"/>
+
+    <param name="sip-ip" value="$${lab_bind_ip}"/>
+    <param name="rtp-ip" value="$${lab_bind_ip}"/>
+    <param name="ext-sip-ip" value="$${lab_bind_ip}"/>
+    <param name="ext-rtp-ip" value="$${lab_bind_ip}"/>
+    <param name="sip-port" value="$${trunks_sip_port}"/>
+
+    <param name="tls" value="true"/>
+    <param name="tls-only" value="false"/>
+    <param name="tls-sip-port" value="$${trunks_tls_port}"/>
+    <param name="tls-bind-params" value="transport=tls"/>
+    <param name="tls-cert-dir" value="$${lab_tls_dir}"/>
+    <param name="tls-version" value="tlsv1.2"/>
+    <param name="tls-verify-policy" value="none"/>
+
+    <!-- Every call from Asterisk must authenticate (as ast-<t>) -->
+    <param name="auth-calls" value="true"/>
+    <param name="auth-all-packets" value="false"/>
+    <param name="challenge-realm" value="auto_from"/>
+    <param name="accept-blind-reg" value="false"/>
+    <param name="accept-blind-auth" value="false"/>
+    <param name="manage-presence" value="false"/>
+
+    <param name="inbound-codec-prefs" value="$${global_codec_prefs}"/>
+    <param name="outbound-codec-prefs" value="$${outbound_codec_prefs}"/>
+    <param name="inbound-late-negotiation" value="true"/>
+    <param name="rfc2833-pt" value="101"/>
+    <param name="dtmf-duration" value="2000"/>
+    <param name="rtp-timer-name" value="soft"/>
+    <param name="hold-music" value="$${hold_music}"/>
+    <param name="caller-id-type" value="pid"/>
+  </settings>
+</profile>

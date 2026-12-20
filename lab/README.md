@@ -54,6 +54,7 @@ LAN IP (e.g. `192.168.12.220`), run `make certs FORCE=1`, and point clients at t
 | SIP TLS | `127.0.0.1:5061` | `127.0.0.1:5091` |
 | WS | `ws://127.0.0.1:8088/ws` | `ws://127.0.0.1:5066` |
 | WSS | `wss://127.0.0.1:8089/ws` | `wss://127.0.0.1:7443` |
+| Trunks (Phase 7) | endpoints `fs-udp`, `fs-tcp`, `fs-tls`, `fs-g729` | profile `trunks`: UDP/TCP `5092`, TLS `5093`; gateways `ast-*` |
 | RTP | 10000–10999 | 20000–20999 |
 | Control (localhost) | AMI 5038, `lab` / `lab-ami` | ESL 8021, `ClueCon` |
 
@@ -79,13 +80,26 @@ Password for every extension: **`lab-<extension>`** (e.g. 1001 → `lab-1001`). 
 | 9197 | 1004 Hz tone | Receive-path check |
 | 9198 | DTMF readback | Enter digits, end with `#`. They come back as DTMF; Asterisk also speaks them |
 | 9199 | Hold music | |
+| 6*n*100x | The other PBX's 100x over trunk *n* | 1 UDP, 2 TCP, 3 TLS + SDES-SRTP, 4 G.729 only |
+| 6919x | The other PBX's service number 919x | over the UDP trunk |
+| 7100x | Out to the other PBX and back to this PBX's 100x | two trunk hops |
+| 8100x | Intercom to 100x (auto-answer headers) | |
+| \*\*100x | Directed pickup of 100x's ringing call | Asterisk only |
+| 9195 | Leave a voicemail in your own box (message waiting) | Asterisk only |
+
+**Trunks between the PBXs:** FreeSWITCH's `trunks` profile registers one gateway per
+trunk to Asterisk (`ast-<t>` registers as `fs-<t>`, password `lab-trunk`); Asterisk calls
+back through the registered contact and authenticates as FreeSWITCH user `ast-<t>`. Calls
+over a trunk land in a `trunks` context on the far PBX, never in the phones' context.
+Both PBXs mark each hop with `X-Lab-Trunk: <t>` and pass it on to the callee, so a phone
+can tell which trunk a call crossed. Presence and BLF don't cross the trunks.
 
 Any extension may call any other; the PBX bridges between media types (e.g. 1001 → 3001).
 
 Codecs offered: Opus, G.722, G.711 μ/A, G.729.
 - **Asterisk** transcodes all of them.
-- **FreeSWITCH** transcodes Opus, G.722 and G.711, but handles G.729 as passthrough only, so G.729 works
-  only if both call legs use it.
+- **FreeSWITCH** transcodes all of them too: the lab image uses `mod_bcg729` (stock `mod_g729` is
+  passthrough only, so G.729 would work only if both call legs used it).
 
 ## Verified (December 2026, `make test`: 34/34 reference checks + 48/48 probe checks)
 

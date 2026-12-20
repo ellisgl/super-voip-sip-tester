@@ -771,7 +771,8 @@ func (r *runner) checkFor(st Step, alias string) (check, error) {
 		early := st.Action == "expect_early_media"
 		tx, _ := strconv.ParseBool(str("tx", strconv.FormatBool(!early)))
 		want := -1
-		if from != "peer" {
+		echo := from == "echo"
+		if from != "peer" && !echo {
 			fs, ok := r.states()[from]
 			if !ok {
 				return nil, fmt.Errorf("from: unknown phone %q", from)
@@ -790,6 +791,9 @@ func (r *runner) checkFor(st Step, alias string) (check, error) {
 			}
 			what := fmt.Sprintf("L%d %s", l.Index+1, audioText(a, r.nameOf))
 			good := a.Status == "tone" && !a.HearOwn && a.HearIndex >= 0 && a.RxPackets > base
+			if echo {
+				good = a.Status == "tone" && a.HearOwn && a.RxPackets > base
+			}
 			if want >= 0 {
 				good = good && a.HearIndex%14 == want
 			}
@@ -815,6 +819,52 @@ func (r *runner) checkFor(st Step, alias string) (check, error) {
 				return strings.Contains(got[method], digits), what
 			}
 			return strings.Contains(d.RFC4733, digits) || strings.Contains(d.Inband, digits) || strings.Contains(d.Info, digits), what
+		}, nil
+	case "expect_sip":
+		src, ok := r.h.(SIPSource)
+		if !ok {
+			return nil, fmt.Errorf("expect_sip: this runner keeps no SIP log")
+		}
+		method, dir := strings.ToUpper(str("method", "INVITE")), str("dir", "in")
+		hdr, contains := str("header", ""), str("contains", "")
+		status, _ := strconv.Atoi(str("status", "0"))
+		id, since := r.ids[alias], r.start.UnixMicro()
+		what := method + " " + dir
+		if status > 0 {
+			what = fmt.Sprintf("%d (%s) %s", status, method, dir)
+		}
+		return func(phone.State) (bool, string) {
+			msgs := src.SIPMessages([]string{id}, since)
+			seen := ""
+			for i := len(msgs) - 1; i >= 0; i-- {
+				m := msgs[i]
+				if m.Dir != dir || !strings.EqualFold(m.Method, method) || (status > 0) != (m.Status > 0) || (status > 0 && m.Status != status) {
+					continue
+				}
+				if hdr == "" {
+					if strings.Contains(m.Raw, contains) {
+						return true, what + ": " + m.Summary
+					}
+					seen = what + ": no " + strconv.Quote(contains)
+					continue
+				}
+				vals := sipHeader(m.Raw, hdr)
+				for _, v := range vals {
+					if strings.Contains(v, contains) {
+						return true, fmt.Sprintf("%s: %s: %s", what, hdr, v)
+					}
+				}
+				if seen == "" {
+					seen = fmt.Sprintf("%s: %s: %s", what, hdr, strings.Join(vals, ", "))
+					if len(vals) == 0 {
+						seen = fmt.Sprintf("%s without %s", what, hdr)
+					}
+				}
+			}
+			if seen == "" {
+				seen = "no " + what
+			}
+			return false, seen
 		}, nil
 	case "expect_codec":
 		c := str("codec", "")
@@ -1035,4 +1085,20 @@ func audioText(a *phone.Audio, name func(int, int) string) string {
 		tx += " (" + a.TxBy + ")"
 	}
 	return fmt.Sprintf("%s %s, %s, tx %s", a.Codec, a.Media, rx, tx)
+}
+
+// sipHeader returns the values of a header (case-insensitive) in a raw SIP message.
+func sipHeader(raw, name string) []string {
+	var out []string
+	for _, ln := range strings.Split(raw, "\n") {
+		ln = strings.TrimRight(ln, "\r")
+		if ln == "" {
+			break // end of headers
+		}
+		k, v, ok := strings.Cut(ln, ":")
+		if ok && strings.EqualFold(strings.TrimSpace(k), name) {
+			out = append(out, strings.TrimSpace(v))
+		}
+	}
+	return out
 }

@@ -1,0 +1,27 @@
+<!-- Calls from Asterisk's trunks (Phase 7), authenticated as ast-<t> (directory).
+     100x: our phones (the callee gets X-Lab-Trunk); 919x: our service numbers;
+     7100x: second hop of a loop that started on Asterisk, back to its 100x. -->
+<include>
+  <context name="trunks">
+    <extension name="trunk_in_phone">
+      <condition field="destination_number" expression="^(100[1-8])$">
+        <action application="set" data="hangup_after_bridge=true"/>
+        <action application="set" data="call_timeout=30"/>
+        <action application="log" data="INFO from Asterisk trunk ${lab_trunk}: ${caller_id_number} -> $1"/>
+        <action application="export" data="nolocal:sip_h_X-Lab-Trunk=${lab_trunk}"/>
+        <action application="bridge" data="{absolute_codec_string='$${outbound_codec_prefs}'}user/$1@$${domain}"/>
+      </condition>
+    </extension>
+    <extension name="trunk_in_services">
+      <condition field="destination_number" expression="^(919[5-9])$">
+        <action application="transfer" data="$1 XML default"/>
+      </condition>
+    </extension>
+    <extension name="trunk_in_loop">
+      <condition field="destination_number" expression="^7(100[1-8])$">
+        <action application="set" data="hangup_after_bridge=true"/>
+        <action application="bridge" data="{sip_h_X-Lab-Trunk=udp}sofia/gateway/ast-udp/$1"/>
+      </condition>
+    </extension>
+  </context>
+</include>

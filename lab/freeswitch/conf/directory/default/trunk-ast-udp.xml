@@ -1,0 +1,13 @@
+<include>
+  <!-- Asterisk's trunk "udp" (Phase 7): Asterisk answers the trunks profile's challenge as
+       this user, and its calls land in the "trunks" dial plan context. -->
+  <user id="ast-udp">
+    <params>
+      <param name="password" value="lab-trunk"/>
+    </params>
+    <variables>
+      <variable name="user_context" value="trunks"/>
+      <variable name="lab_trunk" value="udp"/>
+    </variables>
+  </user>
+</include>

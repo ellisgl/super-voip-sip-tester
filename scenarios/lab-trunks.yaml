@@ -1,0 +1,202 @@
+# Calls across the lab's PBX-to-PBX trunks (Phase 7): Asterisk and FreeSWITCH are joined by
+# one SIP trunk per transport (docs/lab.md "Trunks between the PBXs"). On both PBXs,
+# 6<n>100x calls the other PBX's 100x over trunk n (1 UDP, 2 TCP, 3 TLS + SRTP, 4 G.729
+# only), 6919x reaches its service numbers, and 7100x goes out and back (two hops).
+# Each call checks X-Lab-Trunk, which the PBXs pass on to the callee.
+---
+name: Asterisk to FreeSWITCH over the UDP trunk
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-fs-udp, account: lab-1002, auto_answer: true }
+steps:
+  - a.dial: "61${b.ext}"
+  - both.expect_connected: { within: 8s }
+  - b.expect_sip: { header: X-Lab-Trunk, contains: udp }
+  - both.expect_audio: { from: peer, within: 8s }
+  - a.hangup
+  - all.expect_idle
+---
+name: Asterisk to FreeSWITCH over the TCP trunk
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-fs-udp, account: lab-1002, auto_answer: true }
+steps:
+  - a.dial: "62${b.ext}"
+  - both.expect_connected: { within: 8s }
+  - b.expect_sip: { header: X-Lab-Trunk, contains: tcp }
+  - both.expect_audio: { from: peer, within: 8s }
+  - a.hangup
+  - all.expect_idle
+---
+name: Asterisk to FreeSWITCH over the TLS + SRTP trunk
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-fs-udp, account: lab-1002, auto_answer: true }
+steps:
+  - a.dial: "63${b.ext}"
+  - both.expect_connected: { within: 8s }
+  - b.expect_sip: { header: X-Lab-Trunk, contains: tls }
+  - both.expect_audio: { from: peer, within: 8s }
+  - a.hangup
+  - all.expect_idle
+---
+name: Asterisk to FreeSWITCH over the G.729 trunk
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-fs-udp, account: lab-1002, auto_answer: true }
+steps:
+  - a.dial: "64${b.ext}"
+  - both.expect_connected: { within: 8s }
+  - b.expect_sip: { header: X-Lab-Trunk, contains: g729 }
+  - both.expect_audio: { from: peer, within: 8s }
+  - a.hangup
+  - all.expect_idle
+---
+name: FreeSWITCH to Asterisk over the UDP trunk
+phones:
+  a: { profile: lab-fs-udp, account: lab-1003 }
+  b: { profile: lab-ast-udp, account: lab-1004, auto_answer: true }
+steps:
+  - a.dial: "61${b.ext}"
+  - both.expect_connected: { within: 8s }
+  - b.expect_sip: { header: X-Lab-Trunk, contains: udp }
+  - both.expect_audio: { from: peer, within: 8s }
+  - a.hangup
+  - all.expect_idle
+---
+name: FreeSWITCH to Asterisk over the TCP trunk
+phones:
+  a: { profile: lab-fs-udp, account: lab-1003 }
+  b: { profile: lab-ast-udp, account: lab-1004, auto_answer: true }
+steps:
+  - a.dial: "62${b.ext}"
+  - both.expect_connected: { within: 8s }
+  - b.expect_sip: { header: X-Lab-Trunk, contains: tcp }
+  - both.expect_audio: { from: peer, within: 8s }
+  - a.hangup
+  - all.expect_idle
+---
+name: FreeSWITCH to Asterisk over the TLS + SRTP trunk
+phones:
+  a: { profile: lab-fs-udp, account: lab-1003 }
+  b: { profile: lab-ast-udp, account: lab-1004, auto_answer: true }
+steps:
+  - a.dial: "63${b.ext}"
+  - both.expect_connected: { within: 8s }
+  - b.expect_sip: { header: X-Lab-Trunk, contains: tls }
+  - both.expect_audio: { from: peer, within: 8s }
+  - a.hangup
+  - all.expect_idle
+---
+name: FreeSWITCH to Asterisk over the G.729 trunk
+phones:
+  a: { profile: lab-fs-udp, account: lab-1003 }
+  b: { profile: lab-ast-udp, account: lab-1004, auto_answer: true }
+steps:
+  - a.dial: "64${b.ext}"
+  - both.expect_connected: { within: 8s }
+  - b.expect_sip: { header: X-Lab-Trunk, contains: g729 }
+  - both.expect_audio: { from: peer, within: 8s }
+  - a.hangup
+  - all.expect_idle
+---
+name: Two trunk hops (Asterisk, FreeSWITCH, Asterisk)
+description: 7100x goes to FreeSWITCH, which sends it back to Asterisk's 100x.
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-ast-udp, account: lab-1002, auto_answer: true }
+steps:
+  - a.dial: "7${b.ext}"
+  - both.expect_connected: { within: 8s }
+  - b.expect_sip: { header: X-Lab-Trunk, contains: udp }
+  - both.expect_audio: { from: peer, within: 8s }
+  - a.hangup
+  - all.expect_idle
+---
+name: Echo test on the other PBX
+phones:
+  a: { profile: lab-fs-udp, account: lab-1005 }
+steps:
+  - a.dial: "69196"
+  - a.expect_connected: { within: 8s }
+  - a.expect_audio: { from: echo, within: 8s }
+  - a.hangup
+---
+# One re-INVITE only: FreeSWITCH loses bridged audio after a second sample-rate change.
+name: Codec change across the trunk
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-fs-udp, account: lab-1002, auto_answer: true }
+steps:
+  - a.dial: "61${b.ext}"
+  - both.expect_audio: { from: peer, within: 8s }
+  - a.reinvite: pcmu
+  - a.expect_codec: pcmu
+  - both.expect_audio: { from: peer }
+  - a.hangup
+---
+name: DTMF across the trunk
+description: RFC 4733 both ways, and SIP INFO from the Asterisk side (Asterisk turns it into RFC 4733).
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-fs-udp, account: lab-1002, auto_answer: true }
+steps:
+  - a.dial: "61${b.ext}"
+  - both.expect_audio: { from: peer, within: 8s }
+  - a.send_dtmf: { digits: "123", mode: rfc4733 }
+  - b.expect_dtmf: { digits: "123", method: rfc4733 }
+  - wait: 600ms
+  - b.send_dtmf: { digits: "456", mode: rfc4733 }
+  - a.expect_dtmf: { digits: "456", method: rfc4733 }
+  - wait: 600ms
+  - a.send_dtmf: { digits: "789", mode: info }
+  - b.expect_dtmf: { digits: "789", method: rfc4733 }
+  - a.hangup
+---
+name: Hold and resume across the trunk
+phones:
+  a: { profile: lab-fs-udp, account: lab-1001 }
+  b: { profile: lab-ast-udp, account: lab-1002, auto_answer: true }
+steps:
+  - a.dial: "61${b.ext}"
+  - both.expect_audio: { from: peer, within: 8s }
+  - a.hold
+  - a.expect_held
+  - wait: 1s
+  - a.unhold
+  - a.expect_connected
+  - both.expect_audio: { from: peer }
+  - a.hangup
+---
+name: Blind transfer of a cross-PBX call
+description: A (Asterisk) calls B (FreeSWITCH) over the trunk; B transfers A to C on FreeSWITCH.
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-fs-udp, account: lab-1002, auto_answer: true }
+  c: { profile: lab-fs-udp, account: lab-1003, auto_answer: true }
+steps:
+  - a.dial: "61${b.ext}"
+  - a,b.expect_audio: { from: peer, within: 8s }
+  - b.transfer: ${c.ext}
+  - b.expect_idle: { within: 10s }
+  - c.expect_audio: { from: a, within: 10s }
+  - a.expect_audio: { from: c }
+  - c.hangup
+---
+name: Attended transfer across the trunk
+description: A (Asterisk) talks to B (FreeSWITCH, over the trunk), holds, calls C (Asterisk), then joins B and C.
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-fs-udp, account: lab-1002, auto_answer: true }
+  c: { profile: lab-ast-udp, account: lab-1003, auto_answer: true }
+steps:
+  - a.dial: "61${b.ext}"
+  - a.expect_audio: { from: b, within: 8s }
+  - a.hold
+  - a.dial: { to: "${c.ext}", line: 2 }
+  - a.expect_audio: { from: c }
+  - a.attended_transfer: { line: 1, with: 2 }
+  - a.expect_idle: { line: 1, within: 10s }
+  - a.expect_idle: { line: 2, within: 10s }
+  - c.expect_audio: { from: b, within: 10s }
+  - c.hangup

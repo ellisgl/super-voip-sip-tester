@@ -213,6 +213,35 @@ def register(host, transport, port, ws_path, ext, expires=60):
         c.close()
 
 
+TRUNKS = ["udp", "tcp", "tls", "g729"]
+
+
+def trunks(wait=30):
+    """The PBX-to-PBX trunks (Phase 7): every FreeSWITCH gateway is registered to Asterisk."""
+    import subprocess
+    import time
+
+    def out(*cmd):
+        try:
+            return subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout
+        except Exception as e:  # noqa: BLE001
+            return f"{type(e).__name__}: {e}"
+
+    deadline = time.time() + wait  # gateways register a few seconds after a restart
+    while True:
+        gws = out("docker", "exec", "svst-freeswitch", "fs_cli", "-x", "sofia status")
+        contacts = out("docker", "exec", "svst-asterisk", "asterisk", "-rx", "pjsip show contacts")
+        bad = [t for t in TRUNKS
+               if not any(f"trunks::ast-{t}" in ln and "REGED" in ln for ln in gws.splitlines())
+               or not any(f"fs-{t}/" in ln and "Avail" in ln for ln in contacts.splitlines())]
+        if not bad or time.time() > deadline:
+            break
+        time.sleep(2)
+    for t in TRUNKS:
+        print(f"{'FAIL' if t in bad else 'PASS'}  trunk      {t:<4} FreeSWITCH gateway ast-{t} registered to Asterisk fs-{t}")
+    return len(bad)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default=os.environ.get("LAB_BIND_IP", "127.0.0.1"))
@@ -231,6 +260,8 @@ def main():
             ok, first = False, f"{type(e).__name__}: {e}"
         failed += not ok
         print(f"{'PASS' if ok else 'FAIL'}  {label}  {first}")
+    if not a.only:
+        failed += trunks()
     print(f"\n{'all passed' if not failed else f'{failed} failed'}")
     sys.exit(1 if failed else 0)
 

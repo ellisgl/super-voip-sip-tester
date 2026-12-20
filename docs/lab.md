@@ -121,6 +121,30 @@ Dial these from any lab phone, on either PBX:
   bin/svst-cli run --lab scenarios/
   ```
 
+### Trunks between the PBXs
+
+Asterisk and FreeSWITCH are joined by one SIP trunk per transport, so you can test calls
+that cross a PBX-to-PBX hop. Dial from a phone on either PBX:
+
+| Dial | Goes to |
+|---|---|
+| `61` + `100x` | the other PBX's `100x` over the **UDP** trunk |
+| `62` + `100x` | … over the **TCP** trunk |
+| `63` + `100x` | … over the **TLS** trunk, with SDES-SRTP media on the hop |
+| `64` + `100x` | … over the **G.729-only** trunk (both PBXs transcode) |
+| `69196` … `69199` | the other PBX's echo, tone, DTMF readback and hold music |
+| `7` + `100x` | out to the other PBX and back to this PBX's `100x` (two hops) |
+
+For example, Phone 1 on `Lab Asterisk · UDP` (1001) dials `611002` to reach a phone
+registered as 1002 on `Lab FreeSWITCH · UDP`. The callee's INVITE carries `X-Lab-Trunk:
+udp` (see it in the ☰ SIP log; scenarios check it with `expect_sip`). Hold, re-INVITE,
+DTMF and transfers work across the hop: `scenarios/lab-trunks.yaml` tries each.
+
+How it's built: FreeSWITCH's separate `trunks` profile (UDP/TCP 5092, TLS 5093) registers a
+gateway per trunk to Asterisk, and Asterisk sends its calls back through those
+registrations. `make -C lab status` lists the gateways, and `make -C lab smoke` checks
+that all four are registered. Presence and BLF don't cross the trunks.
+
 ### Emulated desk phones
 
 `make -C lab up` also starts **provd**, the lab's provisioning server. It serves every
@@ -233,6 +257,7 @@ afterwards.
 | SIP WS / WSS | 8088 / 8089 (path `/ws`) | 5066 / 7443 |
 | RTP (UDP) | 10000–10999 | 20000–20999 |
 
+| Trunks to the other PBX | (calls out through FreeSWITCH's registrations) | `trunks` profile: 5092 UDP/TCP, 5093 TLS |
 | Provisioning (provd) | TFTP 6969, HTTP 8780, HTTPS 8781, FTP 2121 (passive 2122–2130) | same server, `/fs/` |
 | Provisioning (res_phoneprov) | HTTP 8088, `/phoneprov/` | – |
 
@@ -257,7 +282,7 @@ development.
 
 ```bash
 make -C lab test         # everything below (about 5 minutes)
-make -C lab smoke        # REGISTER over every transport on both PBXs
+make -C lab smoke        # REGISTER over every transport on both PBXs, and the trunks
 make -C lab calltest     # calls between two baresip clients, with audio checks
 make -C lab webrtctest   # WebRTC calls between two headless Chromium pages (JsSIP)
 make -C lab probe        # the app's SIP stack: registrations and a call matrix (needs Go)
@@ -281,7 +306,7 @@ make -C lab build        # rebuild all images, e.g. after changing versions in .
 ## Troubleshooting
 
 - **`address already in use` on `up`, or phones stay unregistered:** something else uses a
-  lab port. Find it with `sudo ss -lunpt | grep -E ':(5060|5061|5090|5091|8088|8089|8780|6969)\b'`.
+  lab port. Find it with `sudo ss -lunpt | grep -E ':(5060|5061|5090|5091|5092|5093|8088|8089|8780|6969)\b'`.
 - **TLS or WSS phones fail but UDP works:** the app can't find `lab/certs/ca.crt` (see
   [TLS and WSS with an installed app](#tls-and-wss-with-an-installed-app)), or the
   certificates were made again after you copied them.
