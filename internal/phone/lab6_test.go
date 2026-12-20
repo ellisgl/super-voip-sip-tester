@@ -1,11 +1,10 @@
 package phone
 
 import (
-	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"log/slog"
-	"net"
 	"os"
 	"os/exec"
 	"strings"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/EllisGL/super-voip-sip-tester/internal/config"
 	"github.com/EllisGL/super-voip-sip-tester/internal/models"
+	"github.com/EllisGL/super-voip-sip-tester/internal/pbxapi"
 )
 
 // Phase 6 lab tests: emulated phone models against both PBXs (make -C lab up; SVST_LAB=1).
@@ -106,37 +106,20 @@ func sendCheckSync(t *testing.T, c pbxCase, ext, notify string) {
 // fsEvent sends an event through FreeSWITCH's event socket (lab password ClueCon).
 func fsEvent(t *testing.T, name string, headers ...string) {
 	t.Helper()
-	conn, err := net.DialTimeout("tcp", "127.0.0.1:8021", 3*time.Second)
+	host := os.Getenv("LAB_BIND_IP")
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	c, err := pbxapi.Dial(ctx, pbxapi.Config{Kind: pbxapi.ESL, Host: host, Password: "ClueCon"})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("event socket: %v", err)
 	}
-	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
-	r := bufio.NewReader(conn)
-	readReply := func() string {
-		var lines []string
-		for {
-			ln, err := r.ReadString('\n')
-			if err != nil {
-				t.Fatalf("event socket: %v", err)
-			}
-			ln = strings.TrimSpace(ln)
-			if ln == "" && len(lines) > 0 {
-				return strings.Join(lines, "\n")
-			}
-			if ln != "" {
-				lines = append(lines, ln)
-			}
-		}
-	}
-	readReply() // auth/request
-	fmt.Fprint(conn, "auth ClueCon\n\n")
-	if rep := readReply(); !strings.Contains(rep, "+OK") {
-		t.Fatalf("event socket auth: %s", rep)
-	}
-	fmt.Fprintf(conn, "sendevent %s\n%s\n\n", name, strings.Join(headers, "\n"))
-	if rep := readReply(); !strings.Contains(rep, "+OK") {
-		t.Fatalf("sendevent: %s", rep)
+	defer c.Close()
+	r, err := c.Command(ctx, "/sendevent "+name+"\n"+strings.Join(headers, "\n"))
+	if err != nil || !r.OK {
+		t.Fatalf("sendevent: %v %s", err, r.Text)
 	}
 }
 

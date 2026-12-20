@@ -68,7 +68,7 @@ test: frontend/node_modules
 	cd frontend && $(BUN) x tsc --noEmit -p . && $(BUN) test
 
 lab-test:
-	SVST_LAB=1 go test -race -p 1 ./internal/phone ./internal/app -run TestLab -count=1  # -p 1: both use the same lab extensions
+	SVST_LAB=1 go test -race -p 1 ./internal/phone ./internal/app ./internal/pbxapi -run TestLab -count=1  # -p 1: both use the same lab extensions
 
 scenarios: cli
 	./$(CLI) run --lab --junit bin/reports/junit.xml --html bin/reports/report.html --artifacts bin/reports/sip $(ARGS) scenarios/
