@@ -56,7 +56,7 @@ LAN IP (e.g. `192.168.12.220`), run `make certs FORCE=1`, and point clients at t
 | WSS | `wss://127.0.0.1:8089/ws` | `wss://127.0.0.1:7443` |
 | Trunks (Phase 7) | endpoints `fs-udp`, `fs-tcp`, `fs-tls`, `fs-g729` | profile `trunks`: UDP/TCP `5092`, TLS `5093`; gateways `ast-*` |
 | RTP | 10000–10999 | 20000–20999 |
-| Control (localhost) | AMI 5038, `lab` / `lab-ami` | ESL 8021, `ClueCon` |
+| Control (`LAB_BIND_IP`) | AMI 5038: `lab` / `lab-ami`, read-only `lab-ro` / `lab-ro`; ARI `http://…:8088/ari`: `lab` / `lab-ari`, app `lab-ari` (ext. 9190) | ESL 8021, `ClueCon` (ACL `lab_esl`) |
 
 Also on Asterisk: **TLS with a required client certificate on `127.0.0.1:5063`** (the client cert is
 `certs/client.crt` / `client.key`, signed by the lab CA), and **IPv6** UDP/TCP on `[::1]:5060`.

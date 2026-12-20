@@ -52,7 +52,7 @@ ui-test: server
 	scripts/ui-test.sh
 
 # Refresh the README screenshots from a UI test run.
-DOC_SHOTS := 01b-call 02-call-diagnostics 04-gear 04b-gear-audio 07-scenarios-results 09-main-narrow 04c-gear-model 04d-keypanel
+DOC_SHOTS := 01b-call 02-call-diagnostics 04-gear 04b-gear-audio 07-scenarios-results 09-main-narrow 04c-gear-model 04d-keypanel 11-pbx-events 12-pbx-ari
 docs-shots: ui-test
 	mkdir -p docs/screenshots
 	for s in $(DOC_SHOTS); do cp bin/ui-shots/$$s.png docs/screenshots/; done

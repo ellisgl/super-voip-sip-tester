@@ -45,6 +45,8 @@ super-voip-sip-tester/
 │  ├─ scenario/            YAML parser, step engine, JUnit/HTML reports
 │  ├─ sipdns/              RFC 3263 NAPTR/SRV/A lookups; dnstest/ is a DNS server for tests
 │  ├─ siplog/              per-phone SIP message log, text and pcap export
+│  ├─ pbxapi/              PBX control clients: Asterisk AMI and ARI, FreeSWITCH event socket;
+│  │                       read-only rules (CheckReadOnly)
 │  └─ quality/             E-model MOS from RTCP numbers
 ├─ frontend/               the UI
 │  ├─ src/                 Preact + TypeScript sources and *.test.ts (bun test)
@@ -163,6 +165,25 @@ scenario engine reaches them through `ScenarioHost`.
 then emits `decorate(st, all)`, from `verdict.go`. One phone only knows what it hears.
 `decorate` looks at every phone to fill in `Audio.Tx` ("heard by Phone 2 L1", echo,
 fail, unknown) and `Line.Peer`.
+
+### PBX console (`internal/pbxapi`, `internal/app/pbx.go`)
+
+`pbxapi.Dial` returns one `Client` for AMI, ARI or the event socket: `Command` sends one
+command and waits for its answer, `Events` is the stream of everything else (a buffered
+channel; when it's full, events are counted in `Dropped`, not blocked on). AMI matches
+answers by `ActionID` and collects list actions until their `…Complete` event; the event
+socket sends `api` commands and reads `event plain ALL`; ARI is REST plus the events
+WebSocket (flattened to dotted fields such as `channel.id`). `CheckReadOnly` is the
+allowlist a read-only connection must pass: read AMI actions and `show`/`list` CLI
+commands, read-only event-socket APIs, and only `GET` for ARI. Add to it with care: a
+new entry lets a read-only connection send that command.
+
+The Manager keeps one session per connected `[[pbx]]` connection or lab preset
+(`config.LabPBXConns`). It keeps the last 3000 events, links each to our phones
+(`eventPhones`: SIP Call-ID first, then `PJSIP/<user>-` or `sofia/…/<user>@` channel
+names), and emits the new ones as one `pbx` event every 200 ms. Scenarios reach it
+through `ScenarioHost`'s `scenario.PBXHost` methods. Unit tests use in-process fake
+servers; `TestLabAPIs` and `TestLabPBXConsole` run against the lab.
 
 ### UI (`cmd/svst`, `frontend/`)
 

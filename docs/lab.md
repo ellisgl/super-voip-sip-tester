@@ -145,6 +145,23 @@ gateway per trunk to Asterisk, and Asterisk sends its calls back through those
 registrations. `make -C lab status` lists the gateways, and `make -C lab smoke` checks
 that all four are registered. Presence and BLF don't cross the trunks.
 
+### PBX APIs (AMI, ARI, event socket)
+
+Both PBXs' control interfaces are open on the lab address, for the app's **☎ PBX
+console** (docs/user-guide.md) and your own tools:
+
+| Interface | Address | Login |
+|---|---|---|
+| Asterisk AMI | `127.0.0.1:5038` | `lab` / `lab-ami` (everything); `lab-ro` / `lab-ro` (read and events only: no `Originate`, no `Command`) |
+| Asterisk ARI | `http://127.0.0.1:8088/ari` | `lab` / `lab-ari`; Stasis app `lab-ari` (dial `9190` to send a call into it) |
+| FreeSWITCH event socket | `127.0.0.1:8021` | password `ClueCon`; only from the lab network (ACL `lab_esl`) |
+
+The app has a preset for each (`Lab Asterisk · AMI`, `… · AMI (read-only user)`,
+`… · ARI`, `Lab FreeSWITCH · event socket`), read-only until you switch on **Allow
+changes**. Scenarios use them with `pbx_command` and `expect_pbx_event`
+(`scenarios/lab-pbx.yaml`). `make -C lab status` checks all three. They listen on
+`LAB_BIND_IP` with lab passwords: don't expose the lab to a network you don't trust.
+
 ### Emulated desk phones
 
 `make -C lab up` also starts **provd**, the lab's provisioning server. It serves every
@@ -256,13 +273,12 @@ afterwards.
 | SIP TLS | 5061 (and 5063 with client certificate) | 5091 |
 | SIP WS / WSS | 8088 / 8089 (path `/ws`) | 5066 / 7443 |
 | RTP (UDP) | 10000–10999 | 20000–20999 |
-
 | Trunks to the other PBX | (calls out through FreeSWITCH's registrations) | `trunks` profile: 5092 UDP/TCP, 5093 TLS |
 | Provisioning (provd) | TFTP 6969, HTTP 8780, HTTPS 8781, FTP 2121 (passive 2122–2130) | same server, `/fs/` |
 | Provisioning (res_phoneprov) | HTTP 8088, `/phoneprov/` | – |
+| Control APIs | AMI 5038; ARI on 8088 (`/ari`) | event socket 8021 |
 
-AMI (5038) and FreeSWITCH's event socket (8021) are also open, for lab use. The lab DHCP
-server uses no host ports: it lives on its own isolated Docker network.
+The lab DHCP server uses no host ports: it lives on its own isolated Docker network.
 
 ## Watching what happens
 

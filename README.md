@@ -34,8 +34,12 @@ crossed calls and silent transcoding failures show up at once, with no headset n
   modules, message waiting, DND, intercom auto-answer and check-sync. Set it up by hand
   or let it **provision itself** from the PBX's config files (TFTP, HTTP(S), FTP), with
   safe DHCP discovery that never takes an address on your network.
-- **Scenarios:** YAML scripts (call, expect audio, DTMF, transfer, …) run from the app or
-  headless with `svst-cli`, with JUnit and HTML reports for CI.
+- **PBX console (beta):** Asterisk AMI and ARI and the FreeSWITCH event socket in the
+  app: commands, live events linked to your phones, ARI channels and bridges. Read-only
+  unless you allow changes.
+- **Scenarios:** YAML scripts (call, expect audio, DTMF, transfer, PBX commands and
+  events, …) run from the app or headless with `svst-cli`, with JUnit and HTML reports
+  for CI.
 - **Passwords stay out of config files:** they go in the OS keychain.
 
 | | |

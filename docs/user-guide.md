@@ -314,6 +314,42 @@ scenarios), `--timeout`, `--title`, `--debug`. It exits with 0 when every scenar
 passes, 1 when one fails, and 2 on a usage error. `--artifacts` saves each scenario's SIP
 messages as `.pcap` and `.txt`.
 
+## PBX console
+
+**☎ PBX console** talks to the PBX itself: Asterisk's AMI and ARI, and FreeSWITCH's event
+socket. Use it to see what the PBX makes of your phones' calls while they happen.
+
+On the left are the connections. The lab has presets (`Lab Asterisk · AMI`, `… · AMI
+(read-only user)`, `… · ARI`, `Lab FreeSWITCH · event socket`); **＋ New connection** adds
+your own (host, port, user, password; TLS for AMI and ARI; a Stasis app for ARI). Its
+password goes in the OS keychain. To change a preset, **Copy…** it. Pick one and
+**Connect**.
+
+- **Commands:** type a command and press Enter (Shift+Enter for a new line, ↑ for
+  history), or pick one from **Presets…**. AMI takes a CLI command (`core show
+  channels`), an action with fields (`PJSIPShowEndpoint Endpoint=1001`) or `Key: Value`
+  lines. The event socket takes an API command (`sofia status`); start with `/` for a raw
+  socket command (`/event plain CHANNEL_ANSWER`). ARI takes `METHOD /path key=value…`
+  (`GET /channels`).
+- **Events:** everything the PBX reports, live. Filter by name or text, show only events
+  about your phones, pause, clear, or **Export…** to a text file. An event about one of
+  your phones (by Call-ID or channel name) shows a ☎ chip: click it to jump to the phone's
+  card.
+- **Channels & bridges** (ARI): the PBX's channels, bridges and endpoints, refreshed every
+  two seconds. **Hang up** appears when changes are allowed.
+
+Every connection is **read-only** until you tick **Allow changes**: then it only sends
+commands that look (`show`/`list` CLI commands, read actions, `GET`), and refuses the
+rest (originate, hang up, reload…) with a note. Allowing changes asks first. For a
+preset the switch lasts until the app quits; for your own connection it is saved.
+
+![PBX console events: a call's channels on Asterisk, linked to Phone 1 and Phone 2](screenshots/11-pbx-events.png)
+
+![ARI's endpoints in the PBX console](screenshots/12-pbx-ari.png)
+
+Scenarios can use the same connections: `pbx_command` and `expect_pbx_event`
+(`scenarios/README.md`).
+
 ## Troubleshooting
 
 - **401/403 on REGISTER:** check the auth user. Asterisk matches the endpoint by the

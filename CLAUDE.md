@@ -30,6 +30,7 @@ audio checks. See `PLAN.md` for the design and roadmap.
 - `scenarios/`: lab example scenarios, embedded in the app (`scenarios.FS`).
 - `internal/codec`, `internal/tone`: reusable codec, ID beacon and DTMF tone code (unit tested).
 - `internal/audio`: real audio (WAV I/O, resampler, sources, recorder; malgo devices in `device.go`, cgo, with a no-cgo/`noaudio` stub). Per-phone settings are `config.Audio` (`[phones.audio]`); `internal/phone/lineaudio.go` opens them per call.
+- `internal/pbxapi`: AMI, ARI and event-socket clients + read-only rules; `internal/app/pbx.go` is the PBX console (sessions, events linked to phones, `[[pbx]]` connections in `internal/config/pbx.go`, lab presets read-only by default); UI in `frontend/src/pbx.tsx`; scenario steps `pbx_command` / `expect_pbx_event`.
 - `internal/quality`: E-model MOS. `internal/siplog`: per-phone SIP log (routes sipgo's global tracer), pcap/text export.
 - `frontend/`: `src/` (main, phone card, gear panel), `bindings/` (generated), `dist/` (build output, embedded).
 - `lab/`: Docker Compose Asterisk + FreeSWITCH test lab and reference clients. See `lab/README.md`. `lab/provd/` is the provisioning server (own Go module; TFTP 6969, HTTP 8780, HTTPS 8781, FTP 2121; lab DHCP on the isolated `svst-labdhcp` network).
@@ -73,4 +74,6 @@ audio checks. See `PLAN.md` for the design and roadmap.
 - DHCP safety: never send DISCOVER/REQUEST/DECLINE/RELEASE on a host interface. Lab DHCP only on `LabDHCPSubnet`; INFORM is opt-in, one packet. No unit test sends DHCP.
 - Asterisk shows a contact's User-Agent only in `pjsip show contact`; its MWI needs `mailboxes` on the AOR; `res_pjsip_phoneprov_provider` needs an endpoint with a fixed transport.
 - FreeSWITCH presence NOTIFY bodies are ISO-8859-1: decode with a charset reader. Its check-sync is a reboot.
+- gobwas/ws `Dial` can return frames read with the handshake in its `bufio.Reader`: read it before the conn (`pbxapi/ari.go`), or ARI's first event is lost.
+- FreeSWITCH's `show channels`/`show calls` come from its core DB, written asynchronously: right after CHANNEL_ANSWER the call may not be listed yet.
 - Lab trunks (Phase 7): FreeSWITCH profile `trunks` (5092/5093) registers gateways `ast-<t>` to Asterisk endpoints `fs-<t>`; Asterisk dials `PJSIP/<num>@fs-<t>` (the registered contact) and authenticates as FS user `ast-<t>` (`user_context` trunks). A pre-dial handler variable needs the `_` prefix to reach the callee channel.
