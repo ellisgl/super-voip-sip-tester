@@ -650,7 +650,8 @@ lab/provd/devices.yaml     model × PBX → MAC, accounts per line, BLF/speed-di
 lab/provd/templates/       one template per model (Cisco .cnf, SPA XML, Aastra, Grandstream,
                            Panasonic, Polycom, VTech, Yealink): written by us from the admin guides
         ↓ provd renders them for the lab host and serves them
-TFTP :69 · HTTP :8088 · HTTPS :8089 (optional client cert) · FTP :2121 · DHCP (isolated network only)
+TFTP :6969 · HTTP :8780 · HTTPS :8781 (optional client cert) · FTP :2121 · DHCP (isolated network only)
+(:69/:8088/:8089 were the first plan; 8088/8089 are Asterisk's WS/WSS, and 69 needs root on the host)
 ```
 
 - **`provd`** is a small Go program in `lab/provd/`, with its own `go.mod`, so it isn't part
@@ -661,8 +662,8 @@ TFTP :69 · HTTP :8088 · HTTPS :8089 (optional client cert) · FTP :2121 · DHC
     `SIPDefault.cnf` and then `SIP<MAC>.cnf`, not only that it got configured
   - protocol options can be switched per test (auth on/off, case of the MAC in file names,
     a missing file, a broken file)
-  - its libraries: `pin/tftp` (MIT), an FTP server library (`fclairamb/ftpserverlib`, MIT),
-    and `insomniacslk/dhcp` server4 (BSD-3)
+  - its libraries: `pin/tftp` (MIT) and `insomniacslk/dhcp` server4 (BSD-3); FTP is a small
+    hand-written server (passive mode, RETR/SIZE) rather than a library
 - **Templates are ours, written by hand** from the vendors' admin guides and example files:
   short, commented, one per model, with only the settings the tests need. The
   same rendered files are the **golden test files** for the parsers' unit tests, so unit
@@ -707,13 +708,19 @@ Coverage this gives, for each of the 8 model families (Cisco 7940/7960, SPA504G,
 
 #### 6.5 Steps
 
-- [ ] **6a Research and fixtures:** fill in §6.1 from the admin guides; collect the vendors' example files and admin-guide parameter lists. No real phones, so User-Agent and header habits come from the manuals and public captures, marked *from docs* in the catalog
-- [ ] **6b Models + manual setup:** the catalog, `model`/`mac`/`setup`/`keys` in the config, the gear panel *Model* section, catalog-driven headers, check-sync (re-register/restart), intercom auto-answer. Lab: intercom extensions and check-sync (`pjsip_notify.conf`, `sofia … check_sync`) on both PBXs. Lab tests that the PBX sees the right User-Agent and headers per model
-- [ ] **6c Keys:** subscription manager (BLF, presence, MWI, resource lists), line and DSS keys, expansion modules, key panel UI, scenario steps (`press_key`, `expect_key`, `expect_mwi`, …). Lab: hints/presence and voicemail on Asterisk, `manage-presence` and `mod_voicemail` on FreeSWITCH. Lab tests against both PBXs
-- [ ] **6d Lab provisioning:** `lab/provd` (TFTP/HTTP/HTTPS/FTP, request log), templates + `devices.yaml` for every model × both PBXs (these are also the golden files), Asterisk res_phoneprov on
-- [ ] **6e Provisioning engine:** fetchers, macros, parsers, warnings, provisioning log; Fixed URL + Simulated + Host lease modes, file import, overrides, "Copy to manual"; gear panel *Provisioning* section; check-sync fetches again; `svst-cli provision` for a validate-only report. Unit tests on fixtures; lab tests against `provd` and Asterisk's res_phoneprov
-- [ ] **6f DHCP:** lab mode (isolated network, container client), then the INFORM probe with its opt-in and privilege checks. Lab tests only; no unit test touches a real interface
-- [ ] **6g Docs:** user guide (models, manual vs provisioned setup, provisioning modes, the DHCP safety notes), developer guide (adding a model), scenario format
+- [x] **6a Research and fixtures:** fill in §6.1 from the admin guides; collect the vendors' example files and admin-guide parameter lists. No real phones, so User-Agent and header habits come from the manuals and public captures, marked *from docs* in the catalog
+- [x] **6b Models + manual setup:** the catalog, `model`/`mac`/`setup`/`keys` in the config, the gear panel *Model* section, catalog-driven headers, check-sync (re-register/restart), intercom auto-answer. Lab: intercom extensions and check-sync (`pjsip_notify.conf`, `sofia … check_sync`) on both PBXs. Lab tests that the PBX sees the right User-Agent and headers per model
+- [x] **6c Keys:** subscription manager (BLF, presence, MWI, resource lists), line and DSS keys, expansion modules, key panel UI, scenario steps (`press_key`, `expect_key`, `expect_mwi`, …). Lab: hints/presence and voicemail on Asterisk, `manage-presence` and `mod_voicemail` on FreeSWITCH. Lab tests against both PBXs
+- [x] **6d Lab provisioning:** `lab/provd` (TFTP/HTTP/HTTPS/FTP, request log), templates + `devices.yaml` for every model × both PBXs (these are also the golden files), Asterisk res_phoneprov on
+- [x] **6e Provisioning engine:** fetchers, macros, parsers, warnings, provisioning log; Fixed URL + Simulated + Host lease modes, file import, overrides, "Copy to manual"; gear panel *Provisioning* section; check-sync fetches again; `svst-cli provision` for a validate-only report. Unit tests on fixtures; lab tests against `provd` and Asterisk's res_phoneprov
+- [x] **6f DHCP:** lab mode (isolated network, container client), then the INFORM probe with its opt-in and privilege checks. Lab tests only; no unit test touches a real interface
+- [x] **6g Docs:** user guide (models, manual vs provisioned setup, provisioning modes, the DHCP safety notes), developer guide (adding a model), scenario format
+
+Phase 6 shipped in v1.1.0-beta.1. Where it differs from the plan above: provd's ports (see
+§6.4); Asterisk res_phoneprov needs an endpoint with a fixed transport, so the lab has a
+UDP-only extension 1009 for it; the DHCPINFORM probe is Linux-only (raw packet sockets,
+so the OS's DHCP client keeps port 68) and rate-limited to one per 30 s per interface;
+lab DHCP also refuses interfaces with a default route.
 
 #### 6.6 Open questions and risks
 
@@ -724,6 +731,10 @@ Coverage this gives, for each of the 8 model families (Cisco 7940/7960, SPA504G,
 - **Templates written from the manuals** may differ from what endpoint managers (FreePBX EPM, FusionPBX, 3CX) really produce. The parsers must therefore be lenient: unknown settings are warnings, not errors. If someone shares real endpoint-manager output for one of these models later, add it as a golden file.
 - **Trademarks:** use model names only to describe compatibility ("behaves like a Yealink SIP-T28P"), with no logos or faceplates. Add a note to the README.
 
+### Phase 7: Developer Helpers
+- [ ] Create different tunnels and routing plans between Asterisk and FreeSwitch lab instances.
+- [ ] Expose AMI, ARI on Asterisk
+- [ ] Expose 
 ---
 
 ## 9. Risks

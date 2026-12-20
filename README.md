@@ -28,6 +28,12 @@ crossed calls and silent transcoding failures show up at once, with no headset n
 - **Real audio (optional):** send a WAV file, your microphone or silence instead of the
   beacon; play calls to a speaker; record each call to a stereo WAV (left: sent, right:
   received). The app works without any audio device.
+- **Emulated desk phones (beta):** a phone can act like a Cisco 7940/7960 or SPA504G,
+  Aastra 6730i/6731i, Grandstream GXP2120, Panasonic KX-HDV230, Polycom IP 331, VTech
+  VSP7xx or Yealink T28P: its User-Agent, BLF/presence/speed-dial keys and expansion
+  modules, message waiting, DND, intercom auto-answer and check-sync. Set it up by hand
+  or let it **provision itself** from the PBX's config files (TFTP, HTTP(S), FTP), with
+  safe DHCP discovery that never takes an address on your network.
 - **Scenarios:** YAML scripts (call, expect audio, DTMF, transfer, …) run from the app or
   headless with `svst-cli`, with JUnit and HTML reports for CI.
 - **Passwords stay out of config files:** they go in the OS keychain.

@@ -121,6 +121,52 @@ Dial these from any lab phone, on either PBX:
   bin/svst-cli run --lab scenarios/
   ```
 
+### Emulated desk phones
+
+`make -C lab up` also starts **provd**, the lab's provisioning server. It serves every
+model's files, written from the hand-made templates in `lab/provd/templates/`, for
+13 lab devices (`lab/provd/devices.yaml`) on both PBXs:
+
+| | Address |
+|---|---|
+| Asterisk files | `tftp://LAB_BIND_IP:6969/ast/`, `http://LAB_BIND_IP:8780/ast/`, `https://LAB_BIND_IP:8781/ast/`, `ftp://LAB_BIND_IP:2121/ast/` |
+| FreeSWITCH files | the same with `/fs/` |
+| Request log | `http://LAB_BIND_IP:8780/_log` (or `make -C lab provd-log`) |
+| Devices and MACs | `http://LAB_BIND_IP:8780/_devices` |
+
+Each device's MAC is the vendor prefix, then `a0` (Asterisk) or `f0` (FreeSWITCH), `00`
+and the device number: the Yealink T28P on Asterisk is `00:15:65:a0:00:0d`. Most devices
+register 1005, with a BLF key on 1006, a speed dial to 9196 and module keys. To try one,
+pick the model in ⚙, enter its MAC, choose **Provisioned** and the server URL
+`http://LAB_BIND_IP:8780/ast/`, then **Apply**.
+
+Asterisk's own provisioning (`res_phoneprov`) runs too, with its stock Polycom
+templates: a Polycom IP 331 with MAC `00:04:f2:ab:00:09` gets extension 1009 from
+`http://LAB_BIND_IP:8088/phoneprov/`.
+
+What the PBXs do for emulated phones:
+
+| | Asterisk | FreeSWITCH |
+|---|---|---|
+| BLF and presence | hints for 1001–1008; a BLF list `sip:blf-list@LAB_BIND_IP` | presence on the `internal` profile |
+| Directed pickup | `**` + extension (`**1006`) | – |
+| Intercom (auto-answer) | `8` + extension (`81006`) | `8` + extension |
+| Voicemail (message waiting) | `9195` leaves a message for the caller's mailbox | send a `MESSAGE_WAITING` event over the event socket (as `internal/phone/lab6_test.go` does) |
+| Check-sync | `make -C lab ast-cli`, then `pjsip send notify yealink-check-cfg endpoint 1005` (also `cisco-`, `polycom-`, `grandstream-`… see `pjsip_notify.conf`) | `sofia profile internal check_sync 1005@LAB_BIND_IP` |
+
+**Lab DHCP.** The emulated phones' real DHCP (DISCOVER with the phone's MAC and vendor
+class, and DHCPINFORM) only runs on an isolated Docker network, `svst-labdhcp`
+(172.31.69.0/24, `internal: true`: no route out and not your LAN). A second provd
+answers DHCP there, per vendor class, and serves the files on the standard ports. The
+client is `svst-cli` in a container on that network:
+
+```bash
+make -C lab dhcptest     # every model by DHCP, one INFORM, and the safety checks
+```
+
+It checks that no lab client ever sends REQUEST, DECLINE or RELEASE, and that lab DHCP
+refuses an interface outside the lab network.
+
 ### TLS and WSS with an installed app
 
 The TLS and WSS presets check the server certificate against `lab/certs/ca.crt`, and the
@@ -187,7 +233,11 @@ afterwards.
 | SIP WS / WSS | 8088 / 8089 (path `/ws`) | 5066 / 7443 |
 | RTP (UDP) | 10000–10999 | 20000–20999 |
 
-AMI (5038) and FreeSWITCH's event socket (8021) are also open, for lab use.
+| Provisioning (provd) | TFTP 6969, HTTP 8780, HTTPS 8781, FTP 2121 (passive 2122–2130) | same server, `/fs/` |
+| Provisioning (res_phoneprov) | HTTP 8088, `/phoneprov/` | – |
+
+AMI (5038) and FreeSWITCH's event socket (8021) are also open, for lab use. The lab DHCP
+server uses no host ports: it lives on its own isolated Docker network.
 
 ## Watching what happens
 
@@ -211,6 +261,7 @@ make -C lab smoke        # REGISTER over every transport on both PBXs
 make -C lab calltest     # calls between two baresip clients, with audio checks
 make -C lab webrtctest   # WebRTC calls between two headless Chromium pages (JsSIP)
 make -C lab probe        # the app's SIP stack: registrations and a call matrix (needs Go)
+make -C lab dhcptest     # emulated phones' DHCP discovery on the isolated lab network (needs Go)
 make lab-test            # the Go integration tests and example scenarios, with -race
 ```
 
@@ -230,7 +281,7 @@ make -C lab build        # rebuild all images, e.g. after changing versions in .
 ## Troubleshooting
 
 - **`address already in use` on `up`, or phones stay unregistered:** something else uses a
-  lab port. Find it with `sudo ss -lunpt | grep -E ':(5060|5061|5090|5091|8088|8089)\b'`.
+  lab port. Find it with `sudo ss -lunpt | grep -E ':(5060|5061|5090|5091|8088|8089|8780|6969)\b'`.
 - **TLS or WSS phones fail but UDP works:** the app can't find `lab/certs/ca.crt` (see
   [TLS and WSS with an installed app](#tls-and-wss-with-an-installed-app)), or the
   certificates were made again after you copied them.
@@ -248,6 +299,9 @@ make -C lab build        # rebuild all images, e.g. after changing versions in .
   use Asterisk.
 - **The Asterisk build fails while downloading:** the Asterisk download site may be busy;
   run `make -C lab up` again, or set an exact `ASTERISK_VERSION`.
+
+- **A provisioned phone fails with "not found":** check the MAC (`_devices` lists them) and
+  the folder (`/ast/` or `/fs/`). `make -C lab provd-log` shows each request and its answer.
 
 More lab behaviours that also affect real PBXs are listed in
 [`lab/README.md`](../lab/README.md#lab-behaviors-worth-knowing-they-also-affect-the-app).

@@ -1,7 +1,8 @@
 # User guide
 
 This guide covers Super VoIP SIP Tester (`svst`): the phone cards, the settings, the
-audio check, DTMF, call features, the SIP log, real audio and scenarios.
+audio check, DTMF, call features, the SIP log, real audio, emulated desk phones and
+scenarios.
 
 ## Concepts
 
@@ -11,6 +12,9 @@ audio check, DTMF, call features, the SIP log, real audio and scenarios.
   transport, media type, codecs, TLS, ICE, proxy. Many phones can share a profile.
 - **Account:** the extension: user, auth user, domain and display name. The password goes
   in the OS keychain, never in the config files.
+- **Model:** optional. A phone can *act like* a desk phone model (Yealink, Cisco, Polycom…):
+  its User-Agent, programmable keys, expansion modules and provisioning files. See
+  [Emulated desk phones](#emulated-desk-phones).
 - **Workspace:** a saved set of phones. Pick one from the **Workspace** menu at the top, or
   save the current phones under a new name with **Save as…**.
 
@@ -156,6 +160,124 @@ If a device can't be opened, the call goes on without it and the card shows the 
 Builds without cgo (`make PUREGO=1`) have no device support. WAV files, silence and
 recording still work there.
 
+## Emulated desk phones
+
+A phone can act like one of these desk phones, to test how a PBX treats them: the
+User-Agent the PBX sees, the keys (BLF, presence, speed dial…) and their subscriptions,
+check-sync, intercom auto-answer, message waiting and do-not-disturb, and the phone's own
+provisioning files.
+
+| Model | Accounts | Programmable keys | Expansion modules | Provisioning files |
+|---|---|---|---|---|
+| Cisco IP Phone 7940G / 7960G (SIP) | 2 / 6 | line keys | 7960: up to 2 × 7914 (14 keys) | `SIPDefault.cnf`, `SIP<MAC>.cnf` (TFTP) |
+| Cisco SPA504G | 4 | line keys | up to 2 × SPA500S (32 keys) | `spa504G.cfg`, then its profile rule |
+| Aastra 6730i / 6731i | 6 | 8 | – | `aastra.cfg`, `<model>.cfg`, `<MAC>.cfg` |
+| Grandstream GXP2120 | 6 | 7 | up to 2 × GXP extension (56 keys) | `cfg<mac>.xml` or `cfg<mac>` |
+| Panasonic KX-HDV230 | 6 | 24 | up to 5 × KX-HDV20 (2 × 20 keys) | `Config<model>.cfg`, `<mac>.cfg` |
+| Polycom SoundPoint IP 331 | 2 | line keys | – | `<mac>.cfg` (or `000000000000.cfg`), then its `CONFIG_FILES` |
+| VTech VSP715 / 725 / 726 / 736 | 3–4 | 0–12 | – | `<model>.cfg`, `<model>_<MAC>.cfg` |
+| Yealink SIP-T28P | 6 | 10 | up to 6 × EXP38 (38) or EXP39 (2 × 20) | `y000000000000.cfg`, `<mac>.cfg` |
+
+The emulation covers what a PBX can see and configure: SIP behaviour, keys and
+provisioning. It does not copy any phone's screens, menus or firmware. Product names
+belong to their owners and are used only to say which phone is meant.
+
+### Setting one up
+
+In ⚙, **Act like** picks the model. The MAC address is generated from the vendor's
+prefix (↻ makes a new one); provisioning and check-sync use it. Pick the **expansion
+module** and how many, then the **Setup**:
+
+- **Manual:** the phone uses its connection profile and account like any other phone. Add
+  keys with **+ Key**: the module (or the phone), the key number, the kind (`line`,
+  `blf`, `presence`, `speeddial`, `voicemail`, `park`, `intercom`, `dnd`), the value (an
+  extension or number), a label and, for BLF, a pickup prefix (`**` in the lab). **BLF
+  list URI** subscribes once to an RFC 4662 list (for example `sip:blf-list@<server>` on
+  the lab's Asterisk) instead of once per key.
+- **Provisioned:** the server, port, transport, account and keys come from the model's
+  files, fetched like the real phone does (see below). The connection profile still
+  supplies media and codecs.
+
+![The Model section of the settings panel, with a BLF key](screenshots/04c-gear-model.png)
+
+On the card, a model badge shows next to the name and the **key panel** below the
+display: one key per line or programmable key, with its lamp (idle green, ringing
+flashing, busy red, offline grey), tabs for the expansion modules and their pages, the
+message-waiting ✉ and a **DND** button. Click a key to use it: BLF, presence and speed
+dial keys dial; a flashing BLF key with a pickup prefix picks up the call; line keys
+select the line. Below the keys are the subscriptions (dialog, presence,
+message-summary) with their state, and the last check-sync the PBX sent.
+
+![An emulated Yealink T28P with its key panel: line keys and a BLF key on Phone 1, busy](screenshots/04d-keypanel.png)
+
+When the PBX sends check-sync (a NOTIFY with `Event: check-sync`), a manual phone
+re-registers; a provisioned phone fetches its files again first, and restarts with them
+if the PBX asked for a reboot. Calls with `Call-Info: answer-after=0` or an
+`Alert-Info` auto-answer tag are answered at once (intercom), as the model does.
+
+### Provisioning
+
+For a provisioned phone, choose how it finds its server:
+
+| Finding the server | Sends | What it does |
+|---|---|---|
+| **Server URL** | – | `tftp://`, `http://`, `https://`, `ftp://` or `file:///folder/`, like a URL typed into the phone |
+| **Import files** | – | the files you name, in the model's order |
+| **Simulated DHCP** | nothing | you enter the options a DHCP server would give (66, 150, 160, 43); the phone reads them the way the model does (a bare host in 66 means TFTP; Cisco prefers 150) |
+| **This computer's lease** | nothing | the options your computer's own DHCP lease already has (Linux NetworkManager or dhclient, macOS); only there if the OS asked for them |
+| **DHCPINFORM probe** | one packet per fetch | asks your network's DHCP server for the options for this model's vendor class (option 60). See below |
+| **Lab DHCP** | only on the lab network | a real DHCP DISCOVER with the phone's MAC, only on the lab's isolated network |
+
+**DHCP and your real network.** A real phone gets its server from DHCP. The app does not
+copy that on your network: by default it sends no DHCP packets at all. It never sends
+DISCOVER, REQUEST, DECLINE or RELEASE on your computer's interfaces, so it can't take an
+address, make a lease, or trip DHCP snooping. The **DHCPINFORM probe** is the one
+exception, and you opt in to it per phone and interface. It sends a single DHCPINFORM
+from your computer's own MAC and IP address. INFORM asks only for options; it allocates
+no address and creates no lease (RFC 2131). It runs at most once every 30 seconds per
+interface. It needs Linux and raw socket rights: run as root or give the program
+`CAP_NET_RAW` (`sudo setcap cap_net_raw+ep /path/to/svst`). Some home routers don't
+answer INFORM. **Lab DHCP** refuses to run on any interface that isn't on the lab's
+isolated DHCP network ([Using the test lab](lab.md#emulated-desk-phones)).
+
+Under **Server login and TLS**: the login user and password (the password goes in the
+keychain; **Save** stores it), a CA file, a client certificate and key for HTTPS, and
+skip verification. **Local overrides** are `setting = value` lines applied on top of the
+files, in the files' own setting names (`account.1.transport = 2` for a Yealink).
+
+**Apply** (or **Fetch now**) fetches the files and starts the phone. The panel then
+shows the result:
+
+- the status (`ok`, `warnings` or `failed`) and where the server came from;
+- each file: fetched, missing (optional files may be), or an error. Click a fetched file
+  to read it;
+- warnings: settings the emulation can't follow, such as a transport it doesn't do or a
+  key number the model doesn't have. Settings it doesn't use (ring tones, display,
+  firmware) are listed under *remarks*;
+- the fetch log.
+
+The card shows the provisioning status above the keys. If the files can't be fetched,
+or give no usable account, the phone stays offline and says why.
+
+**Copy to manual** turns a provisioned phone into a manual one: it saves the server as a
+connection profile and the account as an account (its password in the keychain), copies
+the keys, and switches the phone to manual setup. Use it to keep what a server
+provisioned, then change it by hand.
+
+To check a server's files without a phone, use `svst-cli provision`:
+
+```bash
+svst-cli provision -models                                   # the models and their files
+svst-cli provision -model yealink-t28p -mac 00:15:65:12:34:56 -url http://pbx.example/prov/
+svst-cli provision -model cisco-7960 -file SIPDefault.cnf -file SIP000D28123456.cnf -show
+svst-cli provision -model polycom-ip331 -dhcp 160=ftp://10.0.0.5/ -v -json
+```
+
+It prints the files, the accounts (never the passwords), the keys and the warnings, and
+exits with 1 when the files give no usable phone. `-user`, `-password` (or
+`$SVST_PROVISION_PASSWORD`), `-ca`, `-cert`, `-key`, `-insecure`, `-set KEY=VALUE` and
+`-discovery hostlease|inform|lab -interface IF` work as in the app.
+
 ## Scenarios
 
 **▶ Scenarios** opens the runner. On the left are the built-in lab examples and your own
@@ -168,6 +290,10 @@ A scenario names its phones: either phones in your workspace (`b: "Phone 2"`) or
 *inline* phones made from a profile and an account just for the run. Inline phones
 appear as extra cards while the scenario runs and are removed afterwards. Everything a
 scenario changes (calls, auto-answer) is put back when it ends.
+
+Scenarios can make inline emulated phones too (`model:`, `keys:`, or `provisioning:`),
+press keys and check lamps, message waiting, subscriptions, check-sync and the
+provisioning result.
 
 The format, every action and the variables are documented in
 [`scenarios/README.md`](../scenarios/README.md).
@@ -200,4 +326,10 @@ messages as `.pcap` and `.txt`.
   the addresses in 📊 with the SDP in the SIP log.
 - **WebRTC:** TURN with credentials is not supported yet. Use STUN or unauthenticated
   TURN.
+- **Emulated phone's keys stay grey:** the PBX refused or didn't answer the SUBSCRIBE.
+  The key panel lists each subscription and its state. Asterisk needs `allow_subscribe`
+  and a hint for the extension; FreeSWITCH needs presence enabled on the profile.
+- **Provisioning fails:** read the file list and the log in ⚙. `svst-cli provision`
+  shows the same from the command line. File names are case-sensitive on most servers,
+  and some models ask for upper-case MACs (Cisco) and others lower-case.
 - **More detail:** start the app with `-debug` to log SIP and media details to stderr.

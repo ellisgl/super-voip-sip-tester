@@ -18,10 +18,11 @@ audio checks. See `PLAN.md` for the design and roadmap.
 
 ## Layout
 - `cmd/svst/`: the Wails app; `service.go` is the UI API (thin wrapper over `internal/app.Manager`).
-- `cmd/svst-cli/`: headless scenario runner (`run`, `check`, `actions`), JUnit/HTML reports. Works on a temp copy of the config.
+- `cmd/svst-cli/`: headless scenario runner (`run`, `check`, `actions`, `provision`), JUnit/HTML reports. Works on a temp copy of the config.
 - `cmd/svst-probe/`: Phase 0 probe (register + call matrix against the lab). Exploratory, not the app.
 - `internal/app`: Manager (config store + phones, emits `phone:state` / `config` events).
-- `internal/phone`: one SIP phone (registration, lines, calls, media, beacon audio check, DTMF, RTCP, timing).
+- `internal/phone`: one SIP phone (registration, lines, calls, media, beacon audio check, DTMF, RTCP, timing); emulated desk phones in `emulation.go`, `subs.go`, `events.go`.
+- `internal/models`: emulated desk phone catalog (Phase 6). `internal/provision`: fetch/parse/interpret provisioning files, DHCP discovery; golden files in `testdata/` come from `make -C lab provd-golden`. `internal/app/provision.go` wires it to provisioned slots.
 - `internal/app/verdict.go`: cross-phone Tx verdicts ("heard by Phone N") and peers, added to states before they're emitted.
 - `internal/config`: TOML store + keychain secrets + lab presets. Passwords never go in TOML.
 - `internal/sipdns`: RFC 3263 NAPTR/SRV/A lookups (miekg/dns), with `dnstest` for an in-process DNS server in tests. `internal/phone/route.go` turns it into direct/dns/proxy routing.
@@ -31,7 +32,7 @@ audio checks. See `PLAN.md` for the design and roadmap.
 - `internal/audio`: real audio (WAV I/O, resampler, sources, recorder; malgo devices in `device.go`, cgo, with a no-cgo/`noaudio` stub). Per-phone settings are `config.Audio` (`[phones.audio]`); `internal/phone/lineaudio.go` opens them per call.
 - `internal/quality`: E-model MOS. `internal/siplog`: per-phone SIP log (routes sipgo's global tracer), pcap/text export.
 - `frontend/`: `src/` (main, phone card, gear panel), `bindings/` (generated), `dist/` (build output, embedded).
-- `lab/`: Docker Compose Asterisk + FreeSWITCH test lab and reference clients. See `lab/README.md`.
+- `lab/`: Docker Compose Asterisk + FreeSWITCH test lab and reference clients. See `lab/README.md`. `lab/provd/` is the provisioning server (own Go module; TFTP 6969, HTTP 8780, HTTPS 8781, FTP 2121; lab DHCP on the isolated `svst-labdhcp` network).
 - `build/`: icons (`appicon.svg`, rendered by `make icons`), nfpm config, macOS Info.plist/entitlements, NSIS installer. `scripts/package-*.sh` use them.
 - Docs: `README.md`, `docs/user-guide.md` (screenshots from `make docs-shots`), `docs/developer-guide.md`, `docs/lab.md`, `CONTRIBUTING.md`; project page in `site/` (`pages.yml`).
 
@@ -43,7 +44,8 @@ audio checks. See `PLAN.md` for the design and roadmap.
 - `make notices`: regenerate `THIRD_PARTY_NOTICES` (also update `third_party/preact.txt` when Preact changes)
 - `make -C lab up` / `make -C lab down`: start/stop the PBXs (host networking, `LAB_BIND_IP`, default 127.0.0.1)
 - `make -C lab probe ARGS="-pbx asterisk -filter webrtc -v"`: our stack against the lab
-- `make -C lab test`: every lab check (reference clients + probe)
+- `make -C lab test`: every lab check (reference clients + probe + `dhcptest`)
+- `make -C lab dhcptest`: emulated phones' DHCP discovery, in a container on the isolated lab network
 - `make package-linux` / `package-macos` / `package-windows`: installers in `bin/dist/` (each on its own OS; `release.yml` on tags `v*`)
 - `make docs-shots`: UI test, then copy the README screenshots to `docs/screenshots/`
 - `make social-preview`: render `build/social-preview.svg` to `site/social-preview.png` (GitHub social preview, site og:image)
@@ -68,3 +70,6 @@ audio checks. See `PLAN.md` for the design and roadmap.
 - Audio checks must require `Audio.Status == "tone"`: `HearIndex` keeps the last beacon decoded.
 - Real audio: tests must not need a sound card; use `SVST_AUDIO_BACKEND=null` (miniaudio's null backend). A non-beacon source makes Tx "off".
 - Builds use the `nolibopusfile` tag (Makefile `GOTAGS`): only libopus is linked.
+- DHCP safety: never send DISCOVER/REQUEST/DECLINE/RELEASE on a host interface. Lab DHCP only on `LabDHCPSubnet`; INFORM is opt-in, one packet. No unit test sends DHCP.
+- Asterisk shows a contact's User-Agent only in `pjsip show contact`; its MWI needs `mailboxes` on the AOR; `res_pjsip_phoneprov_provider` needs an endpoint with a fixed transport.
+- FreeSWITCH presence NOTIFY bodies are ISO-8859-1: decode with a charset reader. Its check-sync is a reboot.
