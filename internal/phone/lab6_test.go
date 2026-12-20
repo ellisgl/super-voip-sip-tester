@@ -184,8 +184,11 @@ func TestLabEmulated(t *testing.T) {
 			})
 
 			t.Run("check-sync reboot", func(t *testing.T) {
-				p := newEmuPhone(t, 0, c.profile, "1005", "cisco-7960", nil, nil)
-				sendCheckSync(t, c, "1005", "cisco-check-cfg", p.State().Emulation.UserAgent)
+				// On FreeSWITCH, its own extension: an earlier phone's registration of 1005 can
+				// outlive it there, and check_sync would go to that contact.
+				ext := map[string]string{"asterisk": "1005", "freeswitch": "2005"}[c.name]
+				p := newEmuPhone(t, 0, c.profile, ext, "cisco-7960", nil, nil)
+				sendCheckSync(t, c, ext, "cisco-check-cfg", p.State().Emulation.UserAgent)
 				s := p.waitFor(t, "check-sync", 10*time.Second, func(s State) bool {
 					return s.Emulation.CheckSync != nil && s.Emulation.CheckSync.Count == 1
 				})
