@@ -747,20 +747,21 @@ Two things for people who build PBX setups, not only test phones against them:
 Both PBXs use host networking on one IP, so a trunk can't be identified by source IP
 alone (the phones come from the same address). Trunks therefore authenticate:
 
-- **FreeSWITCH → Asterisk:** FreeSWITCH gateways (`lab/freeswitch/conf/sip_profiles/
-  internal/` or a separate `trunks` profile) **register** to Asterisk as `fs-trunk-<t>` with
-  a password; Asterisk has one endpoint per transport.
-- **Asterisk → FreeSWITCH:** Asterisk's `outbound_auth` to FreeSWITCH users
-  `ast-trunk-<t>` in a `trunks` context of the directory, so calls in are routed by the
-  trunk's dial plan, not as a phone.
+- **FreeSWITCH → Asterisk:** gateways on a separate FreeSWITCH SIP profile, `trunks`
+  (5092 UDP/TCP, 5093 TLS), **register** to Asterisk as `fs-trunk-<t>` with a password;
+  Asterisk has one endpoint per transport. The `internal` profile the phones use is not
+  touched, so trunk settings can't change the phone tests.
+- **Asterisk → FreeSWITCH:** Asterisk sends to the `trunks` profile with `outbound_auth`
+  as FreeSWITCH users `ast-trunk-<t>`. Calls arrive in the `trunks` dial plan context, never
+  in the phones' `default` context.
 - A trunk header (`X-Lab-Trunk: udp|tcp|tls|srtp`) is added on each hop and logged, so a test can
   tell which trunk carried a call.
 
 | Trunk `<t>` | Transport | Media | Asterisk side | FreeSWITCH side |
 |---|---|---|---|---|
-| `udp` | UDP | RTP | 5060 → 5090 | 5090 → 5060 |
-| `tcp` | TCP | RTP | 5060 → 5090 | 5090 → 5060 |
-| `tls` | TLS | SRTP (SDES) | 5061 → 5091 | 5091 → 5061 |
+| `udp` | UDP | RTP | 5060 → 5092 | 5092 → 5060 |
+| `tcp` | TCP | RTP | 5060 → 5092 | 5092 → 5060 |
+| `tls` | TLS | SRTP (SDES) | 5061 → 5093 | 5093 → 5061 |
 | `g729` | UDP | RTP, G.729 only | forces transcoding on both PBXs | |
 
 Routing (the same on both PBXs, so a scenario can be mirrored):
@@ -798,8 +799,14 @@ anyone who can reach the host can control the PBXs.
   - ARI: REST (`net/http`) plus the events WebSocket (`gobwas/ws`, already in the module
     graph through diago)
 - **Panel** (a drawer like the SIP log, opened from the top bar): pick a connection,
-  connect, a command line with history and completions for common commands, the
-  response, and a live event list with a filter, pause and export to text. Presets for
+  connect, a command line with history and completions for common commands (AMI, ESL),
+  the response, and a live event list with a filter, pause and export to text.
+- **Read-only by default:** a connection starts read-only (AMI: only actions that read;
+  ESL: `api` commands on an allow list such as `show`, `status`, `sofia status`; ARI:
+  GET only) with a per-connection **Allow changes** switch. The lab presets have it on.
+- **ARI: built-in views, no raw console (for now):** channels, bridges and endpoints as
+  live tables, updated from the ARI events WebSocket, with a few actions on a row
+  (hang up a channel, when changes are allowed). Presets for
   the commands the lab docs mention: `pjsip show contacts`, check-sync per model, MWI,
   `core show channels`, `sofia status`, originate a call to a phone.
 - **Linking to phones:** events that name a channel or a call ID link to the phone card and
@@ -810,21 +817,20 @@ anyone who can reach the host can control the PBXs.
 
 #### 7.4 Steps
 
-- [ ] **7a Trunks:** pjsip trunk endpoints and registrations, FreeSWITCH gateways, the `trunks` contexts, `6<n>`/`7` routing on both PBXs; `make -C lab smoke` checks that the trunks are registered; lab tests and `scenarios/lab-trunks.yaml` (call per trunk, codec change, DTMF, transfers)
+- [ ] **7a Trunks:** pjsip trunk endpoints and registrations, the FreeSWITCH `trunks` profile (5092/5093) and gateways, the `trunks` contexts, `6<n>`/`7` routing on both PBXs; `make -C lab smoke` checks that the trunks are registered; lab tests and `scenarios/lab-trunks.yaml` (call per trunk, codec change, DTMF, transfers)
 - [ ] **7b Lab APIs:** bind AMI/ESL on `LAB_BIND_IP`, enable ARI with a Stasis test app, a read-only AMI user; `make -C lab status` shows them; docs/lab.md section with examples (`curl` for ARI, `nc`/`fs_cli` for AMI/ESL)
 - [ ] **7c `internal/pbxapi`:** AMI, ESL and ARI clients; unit tests against in-process fake servers; lab tests against both PBXs
 - [ ] **7d Config + service:** `[[pbx]]` connections, keychain passwords, lab presets, Manager methods (connect, command, events as Wails events), bindings
-- [ ] **7e PBX console panel:** UI, command presets, event filter, phone/call links; UI test
+- [ ] **7e PBX console panel:** UI, command presets, event filter, read-only switch, ARI views (channels, bridges, endpoints), phone/call links; UI test
 - [ ] **7f Scenario steps (optional):** `pbx.ami` / `pbx.esl` / `pbx.ari`, `expect_pbx_event`; replace the shell-outs in the lab tests where it helps
 - [ ] **7g Docs + release:** user guide (PBX console), lab guide (trunks, APIs), developer guide; tag `v1.2.0-beta.1`
 
-#### 7.5 Open questions
+#### 7.5 Decisions (2026-12-20)
 
-- One `trunks` SIP profile on FreeSWITCH (its own ports) or gateways on `internal`? A separate
-  profile keeps trunk calls out of the phones' context, but adds ports (5092/5093).
-- Should the console allow write commands on non-lab PBXs by default, or start read-only
-  with a per-connection switch? (Suggested: read-only unless switched on.)
-- ARI in the panel: a raw REST console, or a few built-in views (channels, bridges, endpoints)?
+- FreeSWITCH trunks get their own SIP profile, `trunks` (5092/5093): it keeps trunk
+  calls and settings away from the phones' `internal` profile and its tests.
+- The console is read-only by default, with a per-connection switch (on for the lab presets).
+- ARI gets built-in views (channels, bridges, endpoints), not a raw REST console, for now.
 
 ---
 
