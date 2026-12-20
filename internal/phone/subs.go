@@ -43,6 +43,25 @@ type subscription struct {
 	notifies int
 
 	kick chan struct{} // NOTIFY with Subscription-State: terminated
+
+	// NOTIFYs are handled concurrently: apply a body only if its CSeq is newer than the
+	// last one applied in this dialog, so a late "early" can't undo a "confirmed".
+	applyMu      sync.Mutex
+	notifyCallID string
+	notifyCSeq   uint32
+}
+
+// applyIfNewer runs apply for a NOTIFY newer (by CSeq) than the last one applied in
+// the dialog callID, and says whether it did.
+func (s *subscription) applyIfNewer(callID string, cseq uint32, apply func()) bool {
+	s.applyMu.Lock()
+	defer s.applyMu.Unlock()
+	if s.notifyCallID == callID && cseq <= s.notifyCSeq {
+		return false
+	}
+	s.notifyCallID, s.notifyCSeq = callID, cseq
+	apply()
+	return true
 }
 
 func (s *subscription) state() SubState {
@@ -328,7 +347,13 @@ func (p *Phone) handleSubNotify(req *sip.Request, tx sip.ServerTransaction) bool
 	p.mu.Unlock()
 
 	_ = tx.Respond(sip.NewResponseFromRequest(req, sip.StatusOK, "OK", nil))
-	p.applyEventBody(event, req)
+	var seq uint32
+	if h := req.CSeq(); h != nil {
+		seq = h.SeqNo
+	}
+	if !s.applyIfNewer(callID, seq, func() { p.applyEventBody(event, req) }) {
+		p.log.Debug("stale NOTIFY ignored", "event", event, "cseq", seq)
+	}
 	if terminated {
 		select {
 		case s.kick <- struct{}{}:

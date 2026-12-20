@@ -91,3 +91,19 @@ func TestURIUser(t *testing.T) {
 		}
 	}
 }
+
+// NOTIFYs are handled concurrently: an older one that comes late must not undo a newer.
+func TestNotifyOrder(t *testing.T) {
+	var s subscription
+	var lamp []string
+	apply := func(v string) func() { return func() { lamp = append(lamp, v) } }
+	if !s.applyIfNewer("c1", 3, apply("confirmed")) || s.applyIfNewer("c1", 2, apply("early")) || s.applyIfNewer("c1", 3, apply("dup")) {
+		t.Fatal("stale NOTIFY applied")
+	}
+	if !s.applyIfNewer("c1", 4, apply("terminated")) || !s.applyIfNewer("c2", 1, apply("new dialog")) {
+		t.Fatal("newer NOTIFY ignored")
+	}
+	if got := strings.Join(lamp, ","); got != "confirmed,terminated,new dialog" {
+		t.Errorf("applied %s", got)
+	}
+}
