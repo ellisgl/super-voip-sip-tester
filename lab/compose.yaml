@@ -19,6 +19,7 @@ services:
     volumes:
       - ./asterisk/etc:/lab/etc:ro
       - ./certs:/lab/certs:ro
+      - ./asterisk/phoneprov:/var/lib/asterisk/phoneprov/configs:ro  # res_phoneprov static files
     healthcheck:
       test: ["CMD-SHELL", "asterisk -rx 'pjsip show transports' | grep -q transport-wss"]
       interval: 10s

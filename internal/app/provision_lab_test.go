@@ -227,6 +227,31 @@ func TestLabProvisioning(t *testing.T) {
 		})
 	})
 
+	t.Run("Asterisk res_phoneprov (stock Polycom profile)", func(t *testing.T) {
+		slot := config.PhoneSlot{ID: "prov-astpp", Name: "AstPP", Model: "polycom-ip331", MAC: "00:04:f2:ab:00:09",
+			Provisioning: config.Provisioning{URL: fmt.Sprintf("http://%s:8088/phoneprov/", labHost())}}
+		st := runProvisioned(t, m, slot)
+		pv := st.Emulation.Provision
+		if !strings.HasPrefix(st.Identity, "1009@") {
+			t.Errorf("identity %s", st.Identity)
+		}
+		// The stock template asks for DNS NAPTR, which the emulation doesn't do: a warning.
+		found := false
+		for _, w := range pv.Warnings {
+			found = found || strings.Contains(w.Message, `transport "DNSnaptr" is not emulated`)
+		}
+		if pv.Status != "warnings" || !found {
+			t.Errorf("provision %s, warnings %+v", pv.Status, pv.Warnings)
+		}
+		var names []string
+		for _, f := range pv.Files {
+			names = append(names, f.Name+":"+f.Status)
+		}
+		if strings.Join(names, " ") != "0004f2ab0009.cfg:ok config/0004f2ab0009:ok sip.cfg:ok" {
+			t.Errorf("files %v", names)
+		}
+	})
+
 	t.Run("copy to manual", func(t *testing.T) {
 		slot := config.PhoneSlot{ID: "prov-copy", Name: "Copy", Model: "cisco-spa504g", MAC: "00:0e:08:a0:00:03",
 			Provisioning: config.Provisioning{URL: baseURL("tftp", "ast")}}
