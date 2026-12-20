@@ -469,6 +469,10 @@ func (p *Phone) requestMiddleware(next sipgo.RequestHandler) sipgo.RequestHandle
 			if p.handleUpdate(req, tx) {
 				return
 			}
+		case sip.NOTIFY:
+			if p.handleNotify(req, tx) {
+				return
+			}
 		case sip.INVITE:
 			if to := req.To(); to != nil {
 				if _, inDialog := to.Params.Get("tag"); inDialog {
@@ -483,6 +487,16 @@ func (p *Phone) requestMiddleware(next sipgo.RequestHandler) sipgo.RequestHandle
 		}
 		next(req, tx)
 	}
+}
+
+// methodNotAllowed answers requests nothing else handled.
+func methodNotAllowed(req *sip.Request, tx sip.ServerTransaction) {
+	if req.IsAck() {
+		return
+	}
+	res := sip.NewResponseFromRequest(req, sip.StatusMethodNotAllowed, "Method Not Allowed", nil)
+	res.AppendHeader(sip.NewHeader("Allow", "INVITE, ACK, CANCEL, BYE, OPTIONS, INFO, REFER, NOTIFY, UPDATE"))
+	_ = tx.Respond(res)
 }
 
 func splitSource(src string) (string, int, error) {

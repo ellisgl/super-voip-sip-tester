@@ -16,6 +16,7 @@ import (
 
 	"github.com/EllisGL/super-voip-sip-tester/internal/codec"
 	"github.com/EllisGL/super-voip-sip-tester/internal/config"
+	"github.com/EllisGL/super-voip-sip-tester/internal/models"
 	"github.com/EllisGL/super-voip-sip-tester/internal/siplog"
 	"github.com/EllisGL/super-voip-sip-tester/internal/tone"
 )
@@ -27,6 +28,14 @@ type Settings struct {
 	Account  config.Account
 	Password string
 	Index    int // position in the workspace; selects the ID tone
+
+	// Emulated phone model (nil = a generic phone). Keys are the resolved key assignments
+	// (manual: the slot's; provisioned: from the files).
+	Model *models.Model
+	Keys  []config.Key
+	// OnCheckSync handles a check-sync NOTIFY (the app re-provisions); nil = the phone
+	// re-registers, or restarts when the model reboots.
+	OnCheckSync func(event string, reboot bool)
 }
 
 const (
@@ -56,6 +65,20 @@ type Phone struct {
 	regCancel context.CancelFunc
 	regDone   chan struct{} // closed when the registration loop has exited
 	tickDone  chan struct{}
+
+	// Emulated model state (emulation.go, subs.go)
+	keys       []*keyRT
+	dialogs    map[string]entityState // BLF state per monitored user
+	presence   map[string]entityState
+	mwi        *MWI
+	dnd        bool
+	subs       []*subscription
+	subsCancel context.CancelFunc
+	subsWG     *sync.WaitGroup
+	subClient  *sipgo.Client
+	subContact *sip.ContactHeader
+	checkSync  *CheckSync
+	provision  *Provision
 }
 
 // New creates a stopped phone. notify is called (from any goroutine) with a fresh
@@ -90,6 +113,7 @@ func (p *Phone) setSettingsLocked(s Settings) {
 		AutoAnswer: s.Slot.AutoAnswer,
 		EarlyMedia: s.Slot.EarlyMedia,
 	}
+	p.setupEmulationLocked()
 }
 
 func mediaLabel(m config.MediaMode) string {
@@ -131,6 +155,7 @@ func (p *Phone) snapshotLocked() State {
 	for i, l := range p.lines {
 		st.Lines[i] = l.snapshot()
 	}
+	st.Emulation = p.emulationSnapshotLocked()
 	return st
 }
 
@@ -214,8 +239,16 @@ func (p *Phone) startLocked(rt *route) error {
 		ua.Close()
 		return err
 	}
-	dg := diago.NewDiago(ua, diago.WithTransport(t), diago.WithLogger(p.log), diago.WithMediaConfig(diago.MediaConfig{Codecs: codecs}),
-		diago.WithServerRequestMiddleware(p.requestMiddleware))
+	// Our own server, so requests diago has no handler for (UPDATE, MESSAGE, ...) also go
+	// through requestMiddleware before they are refused.
+	srv, err := sipgo.NewServer(ua, sipgo.WithServerLogger(p.log))
+	if err != nil {
+		ua.Close()
+		return err
+	}
+	srv.OnNoRoute(p.requestMiddleware(methodNotAllowed))
+	dg := diago.NewDiago(ua, diago.WithServer(srv), diago.WithTransport(t), diago.WithLogger(p.log),
+		diago.WithMediaConfig(diago.MediaConfig{Codecs: codecs}), diago.WithServerRequestMiddleware(p.requestMiddleware))
 	siplog.Install().Register(p.s.Slot.ID, acc.User, strings.ToUpper(string(pr.Transport)), p.sipLog)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -402,6 +435,11 @@ func (p *Phone) registerOnce(ctx context.Context, gen int) error {
 		p.setReg(gen, RegFailed, 0, err.Error())
 		return err
 	}
+	p.mu.Lock()
+	for _, h := range p.modelHeadersLocked(false) {
+		reg.Origin.AppendHeader(h)
+	}
+	p.mu.Unlock()
 	rctx, cancel := context.WithTimeout(ctx, registerTimeout)
 	t0 := time.Now()
 	err = reg.Register(rctx)
@@ -418,6 +456,7 @@ func (p *Phone) registerOnce(ctx context.Context, gen int) error {
 	}
 	p.mu.Unlock()
 	p.setReg(gen, RegRegistered, 200, "OK")
+	go p.startSubs()
 	if err := reg.QualifyLoop(ctx); err != nil && ctx.Err() == nil && !p.stale(gen) {
 		code, reason := sipError(err)
 		p.setReg(gen, RegFailed, code, "refresh failed: "+reason)
@@ -464,6 +503,7 @@ func (p *Phone) Stop() {
 		go func() { defer wg.Done(); p.endLine(l, true) }()
 	}
 	wg.Wait()
+	p.stopSubs()
 	p.Unregister()
 
 	siplog.Install().Unregister(p.s.Slot.ID)

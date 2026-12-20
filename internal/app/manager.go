@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"sync"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/EllisGL/super-voip-sip-tester/internal/codec"
 	"github.com/EllisGL/super-voip-sip-tester/internal/config"
+	"github.com/EllisGL/super-voip-sip-tester/internal/models"
 	"github.com/EllisGL/super-voip-sip-tester/internal/phone"
 	"github.com/EllisGL/super-voip-sip-tester/internal/siplog"
 )
@@ -40,6 +42,7 @@ type ConfigView struct {
 	InsecureSecrets bool             `json:"insecureSecrets"`
 	ConfigDir       string           `json:"configDir"`
 	HasPassword     map[string]bool  `json:"hasPassword"` // account ID -> password stored
+	Models          []*ModelInfo     `json:"models"`      // emulated phone models
 }
 
 type CodecInfo struct {
@@ -98,7 +101,7 @@ func (m *Manager) Config() ConfigView {
 	v := ConfigView{
 		Profiles: m.store.Profiles(), Accounts: m.store.Accounts(), Workspace: m.store.Workspace(),
 		Workspaces: names, InsecureSecrets: m.store.Secrets().Insecure(), ConfigDir: m.store.Dir(),
-		HasPassword: map[string]bool{},
+		HasPassword: map[string]bool{}, Models: models.All(),
 	}
 	for _, a := range v.Accounts {
 		pw, err := m.store.Password(a.ID)
@@ -201,7 +204,11 @@ func (m *Manager) settings(slot config.PhoneSlot, index int) (phone.Settings, er
 	if slot.Audio.RecordDir == "" {
 		slot.Audio.RecordDir = filepath.Join(m.store.Dir(), "recordings")
 	}
-	return phone.Settings{Slot: slot, Profile: pr, Account: acc, Password: pw, Index: index}, nil
+	st := phone.Settings{Slot: slot, Profile: pr, Account: acc, Password: pw, Index: index}
+	if err := m.emulationSettings(&st); err != nil {
+		return phone.Settings{}, err
+	}
+	return st, nil
 }
 
 // resolvePath finds a relative file (e.g. the lab preset's lab/certs/ca.crt) in the
@@ -374,6 +381,10 @@ func (m *Manager) ConfigurePhone(slot config.PhoneSlot) error {
 	if err := slot.Audio.Validate(); err != nil {
 		return err
 	}
+	slot, err := normalizeEmulation(slot)
+	if err != nil {
+		return err
+	}
 	s, err := m.settings(slot, i)
 	if err != nil {
 		return err
@@ -391,7 +402,7 @@ func (m *Manager) ConfigurePhone(slot config.PhoneSlot) error {
 	// Only the audio changed: no need to re-register (and end calls).
 	before, after := old, slot
 	before.Audio, after.Audio = config.Audio{}, config.Audio{}
-	if before == after {
+	if reflect.DeepEqual(before, after) {
 		p.SetAudio(s.Slot.Audio)
 		return nil
 	}

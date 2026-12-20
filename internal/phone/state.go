@@ -118,24 +118,112 @@ type Line struct {
 	Recording  string        `json:"recording,omitempty"`  // WAV file of the current or last call
 	AudioError string        `json:"audioError,omitempty"` // speaker or recording could not start
 	Last       string        `json:"last,omitempty"`       // how the previous call ended
+	Intercom   bool          `json:"intercom,omitempty"`   // answered automatically as an intercom/paging call
 }
 
 type State struct {
-	ID         string    `json:"id"`
-	Name       string    `json:"name"`
-	Index      int       `json:"index"`
-	ToneHz     float64   `json:"toneHz"`
-	Reg        RegStatus `json:"reg"`
-	RegCode    int       `json:"regCode,omitempty"`
-	RegReason  string    `json:"regReason,omitempty"`
-	RegSince   int64     `json:"regSince,omitempty"`
-	RegTimeMS  int64     `json:"regTimeMs,omitempty"` // REGISTER sent -> 200 OK (auth included)
-	Identity   string    `json:"identity"`            // user@server
-	Connection string    `json:"connection"`          // e.g. "WSS · WebRTC · 127.0.0.1:8089"
-	LocalAddr  string    `json:"localAddr,omitempty"`
-	Route      *Route    `json:"route,omitempty"` // how the server is reached (set while connected)
-	AutoAnswer bool      `json:"autoAnswer"`
-	EarlyMedia bool      `json:"earlyMedia"`
-	Lines      []Line    `json:"lines"`
-	Error      string    `json:"error,omitempty"`
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`
+	Index      int        `json:"index"`
+	ToneHz     float64    `json:"toneHz"`
+	Reg        RegStatus  `json:"reg"`
+	RegCode    int        `json:"regCode,omitempty"`
+	RegReason  string     `json:"regReason,omitempty"`
+	RegSince   int64      `json:"regSince,omitempty"`
+	RegTimeMS  int64      `json:"regTimeMs,omitempty"` // REGISTER sent -> 200 OK (auth included)
+	Identity   string     `json:"identity"`            // user@server
+	Connection string     `json:"connection"`          // e.g. "WSS · WebRTC · 127.0.0.1:8089"
+	LocalAddr  string     `json:"localAddr,omitempty"`
+	Route      *Route     `json:"route,omitempty"` // how the server is reached (set while connected)
+	AutoAnswer bool       `json:"autoAnswer"`
+	EarlyMedia bool       `json:"earlyMedia"`
+	Lines      []Line     `json:"lines"`
+	Error      string     `json:"error,omitempty"`
+	Emulation  *Emulation `json:"emulation,omitempty"` // set for emulated phone models
+}
+
+// Emulation is the state of an emulated phone model (PLAN.md Phase 6).
+type Emulation struct {
+	Model     string        `json:"model"` // catalog ID
+	Name      string        `json:"name"`  // "Yealink SIP-T28P"
+	MAC       string        `json:"mac"`
+	UserAgent string        `json:"userAgent"`
+	Setup     string        `json:"setup"`    // manual | provisioned
+	BodyKeys  int           `json:"bodyKeys"` // keys on the phone itself (line + programmable)
+	LineKeys  int           `json:"lineKeys"`
+	Modules   []ModuleState `json:"modules"`
+	Keys      []KeyState    `json:"keys"` // assigned keys only
+	MWI       *MWI          `json:"mwi,omitempty"`
+	DND       bool          `json:"dnd"`
+	Subs      []SubState    `json:"subs"`
+	CheckSync *CheckSync    `json:"checkSync,omitempty"`
+	Provision *Provision    `json:"provision,omitempty"`
+}
+
+// ModuleState is an attached expansion module.
+type ModuleState struct {
+	Index int    `json:"index"` // 1-based
+	Name  string `json:"name"`
+	Keys  int    `json:"keys"` // per page
+	Pages int    `json:"pages"`
+}
+
+// KeyState is one assigned key and its lamp.
+type KeyState struct {
+	Module int    `json:"module"` // 0 = phone, 1.. = expansion module
+	Index  int    `json:"index"`  // 1-based, across pages
+	Kind   string `json:"kind"`
+	Label  string `json:"label"`
+	Value  string `json:"value,omitempty"`
+	Lamp   Lamp   `json:"lamp"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// SubState is one SUBSCRIBE dialog (BLF, presence, MWI).
+type SubState struct {
+	Event    string `json:"event"`
+	Target   string `json:"target"`
+	Status   string `json:"status"` // pending | active | terminated | failed
+	Code     int    `json:"code,omitempty"`
+	Reason   string `json:"reason,omitempty"`
+	Expires  int    `json:"expires,omitempty"`
+	Notifies int    `json:"notifies"`
+}
+
+// CheckSync records the last check-sync NOTIFY the phone got.
+type CheckSync struct {
+	Count  int    `json:"count"`
+	At     int64  `json:"at"`
+	Event  string `json:"event"`
+	Action string `json:"action"` // what the phone did: "fetch + reboot", "re-register", ...
+}
+
+// Provision is the result of the last provisioning run (set by the app).
+type Provision struct {
+	Status   string          `json:"status"`          // fetching | ok | warnings | failed
+	Source   string          `json:"source"`          // how the server was found, e.g. "fixed URL", "simulated DHCP option 66"
+	URL      string          `json:"url,omitempty"`   // provisioning server
+	At       int64           `json:"at"`              // unix ms
+	Files    []ProvisionFile `json:"files"`           // in request order
+	Warnings []ProvisionNote `json:"warnings"`        // problems found in the files
+	Accounts int             `json:"accounts"`        // accounts found
+	Keys     int             `json:"keys"`            // keys found
+	Error    string          `json:"error,omitempty"` // why it failed
+	Log      []string        `json:"log,omitempty"`   // discovery and fetch steps
+}
+
+type ProvisionFile struct {
+	Name   string `json:"name"`
+	URL    string `json:"url"`
+	Status string `json:"status"` // ok | missing | skipped | error
+	Size   int    `json:"size"`
+	Error  string `json:"error,omitempty"`
+}
+
+type ProvisionNote struct {
+	Level   string `json:"level"` // info | warning | error
+	File    string `json:"file,omitempty"`
+	Line    int    `json:"line,omitempty"`
+	Key     string `json:"key,omitempty"`
+	Message string `json:"message"`
 }

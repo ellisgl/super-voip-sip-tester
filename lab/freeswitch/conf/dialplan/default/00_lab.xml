@@ -36,6 +36,18 @@
     </condition>
   </extension>
 
+  <!-- Intercom: 8 + extension. The callee leg gets Call-Info answer-after=0 and Alert-Info
+       (info=alert-autoanswer), so phones that support it answer by themselves. -->
+  <extension name="lab_intercom">
+    <condition field="destination_number" expression="^8(100[1-8])$">
+      <action application="set" data="hangup_after_bridge=true"/>
+      <action application="set" data="call_timeout=20"/>
+      <action application="export" data="nolocal:sip_h_Call-Info=&lt;sip:lab&gt;;answer-after=0"/>
+      <action application="export" data="nolocal:sip_h_Alert-Info=&lt;http://lab/intercom&gt;;info=alert-autoanswer"/>
+      <action application="bridge" data="{absolute_codec_string='$${outbound_codec_prefs}'}user/$1@$${domain}"/>
+    </condition>
+  </extension>
+
   <extension name="lab_echo">
     <condition field="destination_number" expression="^9196$">
       <action application="answer"/>

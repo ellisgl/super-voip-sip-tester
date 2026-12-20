@@ -131,6 +131,16 @@ type PhoneSlot struct {
 	AutoAnswer bool   `toml:"auto_answer,omitempty" json:"autoAnswer"`
 	EarlyMedia bool   `toml:"early_media,omitempty" json:"earlyMedia"` // send 183 + audio while ringing
 	Audio      Audio  `toml:"audio,omitempty" json:"audio"`
+
+	// Emulated phone (Phase 6). Model "" is a generic phone: the rest is ignored.
+	Model        string       `toml:"model,omitempty" json:"model"`               // internal/models ID
+	MAC          string       `toml:"mac,omitempty" json:"mac"`                   // aa:bb:cc:dd:ee:ff
+	ModuleType   string       `toml:"module_type,omitempty" json:"moduleType"`    // expansion module ID; "" = the model's first
+	Modules      int          `toml:"modules,omitempty" json:"modules"`           // expansion modules attached
+	Setup        Setup        `toml:"setup,omitempty" json:"setup"`               // "" manual | provisioned
+	Keys         []Key        `toml:"keys,omitempty" json:"keys"`                 // manual key assignments
+	BLFList      string       `toml:"blf_list,omitempty" json:"blfList"`          // RFC 4662 list URI for BLF keys ("" = one SUBSCRIBE per key)
+	Provisioning Provisioning `toml:"provisioning,omitempty" json:"provisioning"` // Setup = provisioned
 }
 
 // Audio is a phone's optional real audio (Phase 5). The zero value is the default: the

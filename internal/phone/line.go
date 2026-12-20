@@ -41,12 +41,13 @@ type line struct {
 	transferred string // how the call ended, when we transferred it
 	recording   string // WAV of the current or last call
 	audioErr    string // speaker / recorder could not start
+	intercom    bool   // auto-answered as an intercom call (emulated models)
 }
 
 func (l *line) snapshot() Line {
 	out := Line{Index: l.idx, Status: l.status, Direction: l.dir, Remote: l.remote, Since: l.since,
 		CallID: l.callID, DTMF: l.dtmf, Timing: l.timing, Last: l.last, Early: l.early, Transfer: l.xfer,
-		Recording: l.recording, AudioError: l.audioErr}
+		Recording: l.recording, AudioError: l.audioErr, Intercom: l.intercom}
 	if l.timer != nil {
 		t := *l.timer
 		out.Timer = &t
@@ -92,7 +93,7 @@ func (p *Phone) claimLineLocked(preferred int, status LineStatus, dir, remote st
 	ctx, cancel := context.WithCancel(p.ctx)
 	l.status, l.dir, l.remote, l.since = status, dir, remote, nowMS()
 	l.callID, l.dtmf, l.timing = "", DTMF{}, Timing{}
-	l.early, l.timer, l.xfer, l.transferred, l.audioErr = false, nil, "", "", ""
+	l.early, l.timer, l.xfer, l.transferred, l.audioErr, l.intercom = false, nil, "", "", "", false
 	l.cancel, l.done, l.answerCh = cancel, make(chan struct{}), make(chan struct{})
 	return l, ctx
 }
@@ -175,6 +176,7 @@ func (p *Phone) Dial(preferred int, target string) (int, error) {
 func (p *Phone) runOutgoing(ctx context.Context, l *line, uri sip.Uri, pre *diago.DialogClientSession, result chan<- error) {
 	p.mu.Lock()
 	dg, pr, acc, pw, local, rt := p.dg, p.s.Profile, p.s.Account, p.s.Password, p.local, p.route
+	modelHeaders := p.modelHeadersLocked(true)
 	p.mu.Unlock()
 	report := func(err error) {
 		if result != nil {
@@ -226,7 +228,7 @@ func (p *Phone) runOutgoing(ctx context.Context, l *line, uri sip.Uri, pre *diag
 	)
 	expires := pr.SessionTimer
 	for attempt := 0; ; attempt++ {
-		headers := inviteHeaders(pr, rt, expires)
+		headers := append(inviteHeaders(pr, rt, expires), modelHeaders...)
 		if pre != nil {
 			d = pre
 		} else {
@@ -320,6 +322,12 @@ func (p *Phone) handleIncoming(d *diago.DialogServerSession) {
 		p.mu.Unlock()
 		return
 	}
+	if p.dnd {
+		p.mu.Unlock()
+		_ = d.Respond(sip.StatusBusyHere, "Busy Here (DND)", nil)
+		return
+	}
+	intercom := p.isIntercom(d.InviteRequest)
 	l, ctx := p.claimLineLocked(-1, LineRinging, "in", remoteName(d.InviteRequest.From()))
 	if l == nil {
 		p.mu.Unlock()
@@ -328,7 +336,8 @@ func (p *Phone) handleIncoming(d *diago.DialogServerSession) {
 	}
 	l.server = d
 	l.callID = d.InviteRequest.CallID().Value()
-	auto, early, pr, local, answerCh := p.s.Slot.AutoAnswer, p.s.Slot.EarlyMedia, p.s.Profile, p.local, l.answerCh
+	l.intercom = intercom
+	auto, early, pr, local, answerCh := p.s.Slot.AutoAnswer || intercom, p.s.Slot.EarlyMedia && !intercom, p.s.Profile, p.local, l.answerCh
 	p.mu.Unlock()
 	p.changed()
 
