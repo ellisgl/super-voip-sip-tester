@@ -862,7 +862,12 @@ anyone who can reach the host can control the PBXs.
 - Report upstream to diago: legacy `RTP/SAVPF` profile, WS remote-target pinning (outgoing and incoming), WebRTC DTMF payload type fixed at 101, WebRTC re-INVITE (hold) re-running ICE/DTLS; to sipgo: connection dial timeout
 - Linux packaging: releases use the cgo build (GTK4/WebKitGTK 6); the purego build stays experimental
 - Code signing: macOS Developer ID and a Windows certificate are optional secrets in `release.yml`; without them macOS builds are ad-hoc signed (Gatekeeper asks once) and Windows shows SmartScreen
-- See about getting sponsorship from (LOL):
-  - [ ] Aastra Technologies
-  - [ ] Cisco
-  - 
+- See about getting sponsorship from (OK - I know that's a bit of a reach, but might as well put it out in the universe):
+  - [ ] Aastra Technologies / Mitel Networks Corporation
+  - [ ] Cisco Systems, Inc.
+  - [ ] Grandstream Networks
+  - [ ] Polycom / HP Inc.
+  - [ ] Yealink Network Technology Co., Ltd
+  - [ ] Panasonic
+  - [ ] Sangoma
+  - [ ] SignalWire
