@@ -19,6 +19,7 @@ declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
             "config": app$0.ConfigView;
+            "pbx": app$0.PBXUpdate;
             "phone:state": phone$0.State;
             "scenario:run": main$0.ScenarioRun;
         }

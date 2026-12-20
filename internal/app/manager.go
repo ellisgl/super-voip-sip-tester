@@ -43,6 +43,7 @@ type ConfigView struct {
 	ConfigDir       string           `json:"configDir"`
 	HasPassword     map[string]bool  `json:"hasPassword"` // account ID -> password stored
 	Models          []*ModelInfo     `json:"models"`      // emulated phone models
+	PBX             []PBXConnView    `json:"pbx"`         // PBX console connections
 }
 
 type CodecInfo struct {
@@ -63,6 +64,9 @@ type Manager struct {
 
 	provOnce sync.Once
 	prov     *provState // provisioned phones' results (provision.go)
+
+	pbxOnce sync.Once
+	pbx     *pbxState // PBX console connections (pbx.go)
 }
 
 func NewManager(store *config.Store, emit Emitter, log *slog.Logger) *Manager {
@@ -82,6 +86,7 @@ func (m *Manager) Start() {
 
 // Shutdown stops every phone (unregister, close transports).
 func (m *Manager) Shutdown() {
+	m.pbxShutdown()
 	m.mu.Lock()
 	phones := make([]*phone.Phone, 0, len(m.phones))
 	for _, p := range m.phones {
@@ -117,6 +122,7 @@ func (m *Manager) Config() ConfigView {
 			v.HasPassword[id] = err == nil && pw != ""
 		}
 	}
+	v.PBX = m.PBXConnections()
 	for _, n := range config.DefaultCodecs {
 		c, _ := codec.Lookup(n)
 		v.Codecs = append(v.Codecs, CodecInfo{Name: n, Available: c.Available()})

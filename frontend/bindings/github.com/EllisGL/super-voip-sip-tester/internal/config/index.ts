@@ -8,6 +8,7 @@ export {
     KeyKind,
     Lookup,
     MediaMode,
+    PBXKind,
     Setup,
     Transport
 } from "./models.js";
@@ -17,6 +18,7 @@ export type {
     Audio,
     DHCPOption,
     Key,
+    PBXConn,
     PhoneSlot,
     Profile,
     Provisioning,

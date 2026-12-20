@@ -5,5 +5,8 @@ export type {
     CodecInfo,
     ConfigView,
     LogSel,
-    ModelInfo
+    ModelInfo,
+    PBXConnView,
+    PBXEvent,
+    PBXUpdate
 } from "./models.js";

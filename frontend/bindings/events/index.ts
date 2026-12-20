@@ -14,6 +14,11 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 export const Config = "config";
 
 /**
+ * Name of the custom event "pbx".
+ */
+export const Pbx = "pbx";
+
+/**
  * Name of the custom event "phone:state".
  */
 export const PhoneState = "phone:state";

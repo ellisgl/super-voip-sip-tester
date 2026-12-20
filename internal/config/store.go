@@ -19,6 +19,7 @@ type file struct {
 	ActiveWorkspace string    `toml:"active_workspace"`
 	Profiles        []Profile `toml:"profiles"`
 	Accounts        []Account `toml:"accounts"`
+	PBX             []PBXConn `toml:"pbx,omitempty"` // PBX console connections (Phase 7)
 }
 
 // Store is the on-disk configuration. It is safe for concurrent use.

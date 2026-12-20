@@ -269,6 +269,67 @@ export enum MediaMode {
 };
 
 /**
+ * PBXConn is a saved connection for the PBX console (Phase 7). The password is in the
+ * keychain under PBXSecretID(ID).
+ */
+export interface PBXConn {
+    "id": string;
+    "name": string;
+    "kind": PBXKind;
+    "host": string;
+
+    /**
+     * 0: the kind's default
+     */
+    "port": number;
+    "user": string;
+    "tls": boolean;
+    "caFile": string;
+    "insecure": boolean;
+
+    /**
+     * ARI: Stasis app to register
+     */
+    "app": string;
+
+    /**
+     * AllowChanges lets the console send commands that can change the PBX. Off by default:
+     * a connection starts read-only.
+     */
+    "allowChanges": boolean;
+
+    /**
+     * Preset marks the built-in lab connections (not saved, not editable).
+     */
+    "preset": boolean;
+}
+
+/**
+ * PBXKind is a PBX control interface (internal/pbxapi).
+ */
+export enum PBXKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * Asterisk Manager Interface
+     */
+    PBXAMI = "ami",
+
+    /**
+     * Asterisk REST Interface
+     */
+    PBXARI = "ari",
+
+    /**
+     * FreeSWITCH event socket
+     */
+    PBXESL = "esl",
+};
+
+/**
  * PhoneSlot is one phone in a workspace: which profile and account it uses.
  */
 export interface PhoneSlot {

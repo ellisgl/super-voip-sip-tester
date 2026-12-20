@@ -13,6 +13,7 @@ import (
 
 	"github.com/EllisGL/super-voip-sip-tester/internal/app"
 	"github.com/EllisGL/super-voip-sip-tester/internal/config"
+	"github.com/EllisGL/super-voip-sip-tester/internal/pbxapi"
 	"github.com/EllisGL/super-voip-sip-tester/internal/phone"
 	"github.com/EllisGL/super-voip-sip-tester/internal/siplog"
 )
@@ -213,3 +214,34 @@ func (s *PhoneService) AttendedTransfer(id string, line, other int) error {
 func (s *PhoneService) Reinvite(id string, line int, codec string) error {
 	return s.m.Reinvite(id, line, codec)
 }
+
+// ---- PBX console (Phase 7) ----
+
+// PBXConnections lists the console's connections (lab presets first) and their state.
+func (s *PhoneService) PBXConnections() []app.PBXConnView { return s.m.PBXConnections() }
+
+// SavePBX saves a connection; setPassword false keeps the stored password.
+func (s *PhoneService) SavePBX(c config.PBXConn, password string, setPassword bool) (config.PBXConn, error) {
+	var pw *string
+	if setPassword {
+		pw = &password
+	}
+	return s.m.SavePBX(c, pw)
+}
+
+func (s *PhoneService) DeletePBX(id string) error     { return s.m.DeletePBX(id) }
+func (s *PhoneService) PBXConnect(id string) error    { return s.m.PBXConnect(id) }
+func (s *PhoneService) PBXDisconnect(id string) error { s.m.PBXDisconnect(id); return nil }
+
+// PBXCommand sends a console command (read-only connections refuse changes).
+func (s *PhoneService) PBXCommand(id, cmd string) (pbxapi.Response, error) {
+	return s.m.PBXCommand(id, cmd)
+}
+
+// PBXEvents returns a connection's kept events after seq (0: all).
+func (s *PhoneService) PBXEvents(id string, after int64) []app.PBXEvent {
+	return s.m.PBXEvents(id, after)
+}
+
+// PBXViews returns an ARI connection's channels, bridges and endpoints.
+func (s *PhoneService) PBXViews(id string) (pbxapi.ARIViews, error) { return s.m.PBXViews(id) }

@@ -21,6 +21,7 @@ func init() {
 	// Typed events: the binding generator creates TypeScript types for these.
 	application.RegisterEvent[phone.State](app.EventPhoneState)
 	application.RegisterEvent[app.ConfigView](app.EventConfig)
+	application.RegisterEvent[app.PBXUpdate](app.EventPBX)
 	application.RegisterEvent[ScenarioRun](EventScenarioRun)
 }
 

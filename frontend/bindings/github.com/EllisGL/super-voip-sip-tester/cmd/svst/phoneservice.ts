@@ -18,6 +18,9 @@ import * as app$0 from "../../internal/app/models.js";
 import * as config$0 from "../../internal/config/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as pbxapi$0 from "../../internal/pbxapi/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as phone$0 from "../../internal/phone/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -88,6 +91,10 @@ export function DeleteAccount(id: string): $CancellablePromise<void> {
     return $Call.ByID(2478869845, id);
 }
 
+export function DeletePBX(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3641258468, id);
+}
+
 export function DeleteProfile(id: string): $CancellablePromise<void> {
     return $Call.ByID(4095669559, id);
 }
@@ -137,6 +144,42 @@ export function LoadWorkspace(name: string): $CancellablePromise<void> {
 
 export function MovePhone(id: string, to: number): $CancellablePromise<void> {
     return $Call.ByID(927034016, id, to);
+}
+
+/**
+ * PBXCommand sends a console command (read-only connections refuse changes).
+ */
+export function PBXCommand(id: string, cmd: string): $CancellablePromise<pbxapi$0.Response> {
+    return $Call.ByID(1543308106, id, cmd);
+}
+
+export function PBXConnect(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1904270817, id);
+}
+
+/**
+ * PBXConnections lists the console's connections (lab presets first) and their state.
+ */
+export function PBXConnections(): $CancellablePromise<app$0.PBXConnView[] | null> {
+    return $Call.ByID(4291742678);
+}
+
+export function PBXDisconnect(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3009332627, id);
+}
+
+/**
+ * PBXEvents returns a connection's kept events after seq (0: all).
+ */
+export function PBXEvents(id: string, after: number): $CancellablePromise<app$0.PBXEvent[] | null> {
+    return $Call.ByID(2523564188, id, after);
+}
+
+/**
+ * PBXViews returns an ARI connection's channels, bridges and endpoints.
+ */
+export function PBXViews(id: string): $CancellablePromise<pbxapi$0.ARIViews> {
+    return $Call.ByID(3955578361, id);
 }
 
 export function Phones(): $CancellablePromise<phone$0.State[] | null> {
@@ -211,6 +254,13 @@ export function SIPLog(id: string, since: number, callID: string): $CancellableP
 
 export function SaveAccount(a: config$0.Account, password: string, setPassword: boolean): $CancellablePromise<$models.SaveResult> {
     return $Call.ByID(2915782567, a, password, setPassword);
+}
+
+/**
+ * SavePBX saves a connection; setPassword false keeps the stored password.
+ */
+export function SavePBX(c: config$0.PBXConn, password: string, setPassword: boolean): $CancellablePromise<config$0.PBXConn> {
+    return $Call.ByID(7309250, c, password, setPassword);
 }
 
 export function SaveProfile(p: config$0.Profile): $CancellablePromise<$models.SaveResult> {

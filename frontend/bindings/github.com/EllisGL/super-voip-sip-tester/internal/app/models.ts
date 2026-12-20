@@ -34,6 +34,11 @@ export interface ConfigView {
      * emulated phone models
      */
     "models": (ModelInfo | null)[] | null;
+
+    /**
+     * PBX console connections
+     */
+    "pbx": PBXConnView[] | null;
 }
 
 /**
@@ -48,3 +53,35 @@ export interface LogSel {
  * ModelInfo is a catalog entry as the UI needs it.
  */
 export type ModelInfo = models$0.Model;
+
+export interface PBXConnView {
+    "conn": config$0.PBXConn;
+    "hasPassword": boolean;
+    "connected": boolean;
+    "error": string;
+}
+
+export interface PBXEvent {
+    "seq": number;
+
+    /**
+     * unix microseconds
+     */
+    "time": number;
+    "name": string;
+    "fields": { [_ in string]?: string } | null;
+    "raw": string;
+
+    /**
+     * slot IDs of our phones this event is about
+     */
+    "phones": string[] | null;
+}
+
+export interface PBXUpdate {
+    "id": string;
+    "connected": boolean;
+    "error": string;
+    "dropped": number;
+    "events": PBXEvent[] | null;
+}

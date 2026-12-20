@@ -144,3 +144,42 @@ func TestProfileValidatePhase3(t *testing.T) {
 		}
 	}
 }
+
+func TestPBXConns(t *testing.T) {
+	dir := t.TempDir()
+	sec := NewMemorySecrets()
+	s, err := Open(dir, sec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SavePBX(PBXConn{Kind: PBXESL, Host: "h", TLS: true}, nil); err == nil {
+		t.Error("ESL with TLS accepted")
+	}
+	pw := "secret"
+	c, err := s.SavePBX(PBXConn{ID: "lab-ast-ami", Name: "Copy", Kind: PBXAMI, Host: "pbx", User: "u", Preset: true}, &pw)
+	if err != nil || c.ID == "lab-ast-ami" || c.Preset || c.AllowChanges {
+		t.Fatalf("copy of a preset: %+v %v", c, err)
+	}
+	if got, _ := sec.Get(PBXSecretID(c.ID)); got != "secret" {
+		t.Errorf("password %q", got)
+	}
+	s2, err := Open(dir, sec)
+	if err != nil || len(s2.PBXConns()) != 1 || s2.PBXConns()[0].Host != "pbx" {
+		t.Fatalf("reload %+v %v", s2.PBXConns(), err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "config.toml")); strings.Contains(string(b), "secret") {
+		t.Error("password in config.toml")
+	}
+	if err := s2.DeletePBX(c.ID); err != nil || len(s2.PBXConns()) != 0 {
+		t.Fatal(err)
+	}
+	if pw, _ := sec.Get(PBXSecretID(c.ID)); pw != "" {
+		t.Error("password kept after delete")
+	}
+	conns, pws := LabPBXConns("10.0.0.1")
+	for _, c := range conns {
+		if c.Host != "10.0.0.1" || pws[c.ID] == "" || !c.Preset || c.Validate() != nil {
+			t.Errorf("preset %+v", c)
+		}
+	}
+}
