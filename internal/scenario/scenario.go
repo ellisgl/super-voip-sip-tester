@@ -23,6 +23,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -138,7 +139,18 @@ var specs = map[string]spec{
 	"expect_mos":          {expect: true, within: 15 * time.Second, primary: "min", required: []string{"min"}, args: args("min", argSpec{kind: kFloat}, "direction", argSpec{kind: kEnum, enum: []string{"rx", "tx", "both"}}, "within", within, "line", line)},
 	"expect_transfer":     {expect: true, within: 10 * time.Second, primary: "contains", required: []string{"contains"}, args: args("contains", str, "within", within, "line", line)},
 	"expect_timer":        {expect: true, within: 2 * time.Minute, primary: "refreshes", args: args("refreshes", argSpec{kind: kInt}, "within", within, "line", line)},
+
+	// Emulated phones (Phase 6).
+	"press_key":           {primary: "key", required: []string{"key"}, args: args("key", argSpec{kind: kInt}, "module", argSpec{kind: kInt})},
+	"dnd":                 {primary: "on", required: []string{"on"}, args: args("on", boolean)},
+	"expect_key":          {expect: true, within: 5 * time.Second, primary: "lamp", required: []string{"key", "lamp"}, args: args("key", argSpec{kind: kInt}, "module", argSpec{kind: kInt}, "lamp", argSpec{kind: kEnum, enum: lamps}, "within", within)},
+	"expect_mwi":          {expect: true, within: 10 * time.Second, primary: "waiting", args: args("waiting", boolean, "new", argSpec{kind: kInt}, "within", within)},
+	"expect_subscription": {expect: true, within: 10 * time.Second, primary: "event", args: args("event", argSpec{kind: kEnum, enum: []string{"dialog", "presence", "message-summary"}}, "target", str, "status", argSpec{kind: kEnum, enum: []string{"active", "pending", "failed", "terminated"}}, "within", within)},
+	"expect_check_sync":   {expect: true, within: 10 * time.Second, primary: "action", args: args("action", argSpec{kind: kEnum, enum: []string{"fetch", "fetch+reboot", "reboot", "re-register"}}, "count", argSpec{kind: kInt}, "within", within)},
+	"expect_intercom":     {expect: true, within: 5 * time.Second, args: args("within", within, "line", line)},
 }
+
+var lamps = []string{"off", "idle", "ringing", "busy", "held", "offline", "on", "error"}
 
 // Actions lists the action names (for docs and the UI).
 func Actions() []string {
@@ -385,8 +397,24 @@ func (p *parser) phones(sc *Scenario, n *yaml.Node) {
 					default:
 						ref.Register = b
 					}
+				case "model":
+					slot.Model = fv.Value
+				case "mac":
+					slot.MAC = fv.Value
+				case "module_type":
+					slot.ModuleType = fv.Value
+				case "modules":
+					n, err := strconv.Atoi(fv.Value)
+					if err != nil || n < 0 || n > 16 {
+						p.fail(fv, "modules: 0 to 16")
+					}
+					slot.Modules = n
+				case "blf_list":
+					slot.BLFList = fv.Value
+				case "keys":
+					slot.Keys = p.keys(alias, fv)
 				default:
-					p.fail(fk, "phone %s: unknown key %q (phone, name, profile, account, lines, auto_answer, early_media, register)", alias, fk.Value)
+					p.fail(fk, "phone %s: unknown key %q (phone, name, profile, account, lines, auto_answer, early_media, register, model, mac, module_type, modules, keys, blf_list)", alias, fk.Value)
 				}
 			}
 			switch {
@@ -402,6 +430,60 @@ func (p *parser) phones(sc *Scenario, n *yaml.Node) {
 		}
 		sc.Phones = append(sc.Phones, ref)
 	}
+}
+
+// keys reads an inline phone's keys: a list of { key: 7, kind: blf, value: "1002",
+// label, module, pickup }. "kind: value" is a short form: { key: 7, blf: "1002" }.
+func (p *parser) keys(alias string, n *yaml.Node) []config.Key {
+	if n.Kind != yaml.SequenceNode {
+		p.fail(n, "phone %s: keys: want a list", alias)
+		return nil
+	}
+	var out []config.Key
+	for _, it := range n.Content {
+		if it.Kind != yaml.MappingNode {
+			p.fail(it, "phone %s: a key is a mapping like { key: 7, blf: \"1002\" }", alias)
+			continue
+		}
+		var k config.Key
+		for j := 0; j+1 < len(it.Content); j += 2 {
+			fk, fv := it.Content[j], it.Content[j+1]
+			switch fk.Value {
+			case "key", "module":
+				v, err := strconv.Atoi(fv.Value)
+				if err != nil || v < 0 {
+					p.fail(fv, "%s: want a number", fk.Value)
+				}
+				if fk.Value == "key" {
+					k.Index = v
+				} else {
+					k.Module = v
+				}
+			case "kind":
+				k.Kind = config.KeyKind(fv.Value)
+			case "value":
+				k.Value = fv.Value
+			case "label":
+				k.Label = fv.Value
+			case "pickup":
+				k.Pickup = fv.Value
+			default:
+				if slices.Contains(config.KeyKinds, config.KeyKind(fk.Value)) {
+					k.Kind, k.Value = config.KeyKind(fk.Value), fv.Value
+					continue
+				}
+				p.fail(fk, "phone %s: unknown key field %q (key, module, kind, value, label, pickup, or a kind such as blf)", alias, fk.Value)
+			}
+		}
+		if k.Index < 1 {
+			p.fail(it, "phone %s: a key needs key: <position> (1-based)", alias)
+		}
+		out = append(out, k)
+	}
+	if err := config.ValidateKeys(out); err != nil {
+		p.fail(n, "phone %s: %v", alias, err)
+	}
+	return out
 }
 
 func (p *parser) step(n *yaml.Node, known map[string]bool, order []string) (Step, bool) {

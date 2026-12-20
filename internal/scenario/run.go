@@ -39,6 +39,12 @@ type Host interface {
 	SetEarlyMedia(id string, on bool) error
 }
 
+// EmulatedHost is a Host that also drives emulated phone models (press_key, dnd).
+type EmulatedHost interface {
+	PressKey(id string, module, index int) (int, error)
+	SetDND(id string, on bool) error
+}
+
 // Status of a scenario or step.
 type Status string
 
@@ -543,8 +549,58 @@ func (r *runner) act(st Step, alias string) (string, error) {
 			return "", r.h.SetAutoAnswer(id, on)
 		}
 		return "", r.h.SetEarlyMedia(id, on)
+	case "press_key", "dnd":
+		eh, ok := r.h.(EmulatedHost)
+		if !ok {
+			return "", fmt.Errorf("%s: this runner has no emulated phones", st.Action)
+		}
+		if s := r.states()[alias]; s.Emulation == nil {
+			return "", fmt.Errorf("%s: phone %s is not an emulated model (set model:)", st.Action, alias)
+		}
+		if st.Action == "dnd" {
+			v, err := r.arg(st, "on", "")
+			if err != nil {
+				return "", err
+			}
+			on, _ := strconv.ParseBool(v)
+			return "", eh.SetDND(id, on)
+		}
+		key, module, err := r.keyArgs(st)
+		if err != nil {
+			return "", err
+		}
+		used, err := eh.PressKey(id, module, key)
+		if err != nil {
+			return "", err
+		}
+		if used >= 0 {
+			r.cur[alias] = used
+			return fmt.Sprintf("%s → L%d", keyName(module, key), used+1), nil
+		}
+		return keyName(module, key), nil
 	}
 	return "", fmt.Errorf("action %s is not implemented", st.Action)
+}
+
+func (r *runner) keyArgs(st Step) (key, module int, err error) {
+	k, err := r.arg(st, "key", "")
+	if err != nil {
+		return 0, 0, err
+	}
+	m, err := r.arg(st, "module", "0")
+	if err != nil {
+		return 0, 0, err
+	}
+	key, _ = strconv.Atoi(k)
+	module, _ = strconv.Atoi(m)
+	return key, module, nil
+}
+
+func keyName(module, key int) string {
+	if module > 0 {
+		return fmt.Sprintf("module %d key %d", module, key)
+	}
+	return fmt.Sprintf("key %d", key)
 }
 
 // check looks at one phone's state: ok, and a description of what it saw.
@@ -756,8 +812,85 @@ func (r *runner) checkFor(st Step, alias string) (check, error) {
 			t := l.Timer
 			return t.Refreshes >= n, fmt.Sprintf("L%d %ds by %s, %d refreshes%s", l.Index+1, t.Expires, t.Refresher, t.Refreshes, suffix(t.Error))
 		}, nil
+	case "expect_key":
+		key, module, err := r.keyArgs(st)
+		if err != nil {
+			return nil, err
+		}
+		want := str("lamp", "")
+		if want == "off" {
+			want = ""
+		}
+		return emulated(func(e *phone.Emulation) (bool, string) {
+			for _, k := range e.Keys {
+				if k.Module == module && k.Index == key {
+					lamp := string(k.Lamp)
+					if lamp == "" {
+						lamp = "off"
+					}
+					return string(k.Lamp) == want, fmt.Sprintf("%s (%s %s) lamp %s%s", keyName(module, key), k.Kind, k.Value, lamp, suffix(k.Detail))
+				}
+			}
+			return false, keyName(module, key) + " is not assigned"
+		}), nil
+	case "expect_mwi":
+		waiting, _ := strconv.ParseBool(str("waiting", "true"))
+		n, _ := strconv.Atoi(str("new", "0"))
+		return emulated(func(e *phone.Emulation) (bool, string) {
+			if e.MWI == nil {
+				return false, "no message-summary yet"
+			}
+			m := e.MWI
+			return m.Waiting == waiting && m.New >= n, fmt.Sprintf("waiting %v, %d new / %d old", m.Waiting, m.New, m.Old)
+		}), nil
+	case "expect_subscription":
+		ev, target, status := str("event", ""), str("target", ""), str("status", "active")
+		return emulated(func(e *phone.Emulation) (bool, string) {
+			var seen []string
+			ok := false
+			for _, sub := range e.Subs {
+				if (ev == "" || sub.Event == ev) && (target == "" || strings.Contains(sub.Target, target)) {
+					seen = append(seen, fmt.Sprintf("%s %s %s%s", sub.Event, sub.Target, sub.Status, suffix(sub.Reason)))
+					ok = ok || sub.Status == status
+				}
+			}
+			if len(seen) == 0 {
+				return false, "no matching subscription"
+			}
+			return ok, strings.Join(seen, ", ")
+		}), nil
+	case "expect_check_sync":
+		action := str("action", "")
+		n, _ := strconv.Atoi(str("count", "1"))
+		return emulated(func(e *phone.Emulation) (bool, string) {
+			c := e.CheckSync
+			if c == nil {
+				return false, "no check-sync NOTIFY"
+			}
+			return c.Count >= n && (action == "" || c.Action == action), fmt.Sprintf("%d check-sync, last %q → %s", c.Count, c.Event, c.Action)
+		}), nil
+	case "expect_intercom":
+		base := statusIs(phone.LineConnected, true)
+		return func(s phone.State) (bool, string) {
+			ok, what := base(s)
+			l, _ := lineAt(s, r.cur[alias])
+			if !l.Intercom {
+				what += ", not an intercom call"
+			}
+			return ok && l.Intercom, what
+		}, nil
 	}
 	return nil, fmt.Errorf("expectation %s is not implemented", st.Action)
+}
+
+// emulated wraps a check of an emulated phone's state.
+func emulated(f func(e *phone.Emulation) (bool, string)) check {
+	return func(s phone.State) (bool, string) {
+		if s.Emulation == nil {
+			return false, "not an emulated phone model (set model:)"
+		}
+		return f(s.Emulation)
+	}
 }
 
 func (r *runner) nameOf(index, line int) string {

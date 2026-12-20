@@ -1,0 +1,77 @@
+# Emulated desk phones (Phase 6): BLF lamps, directed pickup from a BLF key, intercom
+# auto-answer, DND and message waiting. The lab dialplans have intercom on 8 + extension,
+# pickup on ** + extension (Asterisk) and voicemail on 9195 (Asterisk).
+name: Asterisk BLF, pickup and intercom (Yealink T28P)
+phones:
+  boss:
+    profile: lab-ast-udp
+    account: lab-1005
+    model: yealink-t28p
+    keys:
+      - { key: 7, blf: "1006", label: Sales, pickup: "**" }
+      - { key: 8, presence: "1006" }
+      - { key: 9, kind: dnd }
+  sales: { profile: lab-ast-udp, account: lab-1006 }
+  caller: { profile: lab-ast-udp, account: lab-1007 }
+steps:
+  - boss.expect_subscription: { event: dialog }
+  - boss.expect_key: { key: 7, lamp: idle }
+  - caller.dial: ${sales.ext}
+  - sales.expect_ringing
+  - boss.expect_key: { key: 7, lamp: ringing }
+  # Pressing the flashing BLF key picks the call up (**1006).
+  - boss.press_key: 7
+  - boss.expect_connected
+  - caller.expect_audio: { from: boss }
+  - sales.expect_idle
+  - caller.hangup
+  - boss.expect_idle
+  # Intercom: the emulated phone answers by itself.
+  - sales.dial: "81005"
+  - boss.expect_intercom
+  - sales.expect_audio: { from: boss }
+  - sales.hangup
+  # DND: calls are refused with 486.
+  - boss.press_key: 9
+  - boss.expect_key: { key: 9, lamp: "on" }
+  - caller.dial: "1005"
+  - caller.expect_idle: { last: "486" }
+  - boss.dnd: false
+---
+name: Asterisk message waiting (Cisco SPA504G)
+phones:
+  a:
+    profile: lab-ast-udp
+    account: lab-1005
+    model: cisco-spa504g
+    keys: [ { key: 4, kind: voicemail, value: "9195" } ]
+steps:
+  - a.expect_subscription: { event: message-summary }
+  # Leave a message in our own mailbox.
+  - a.dial: "9195"
+  - a.expect_connected
+  - wait: 2s
+  - a.hangup
+  - a.expect_mwi: { waiting: true, new: 1 }
+  - a.expect_key: { key: 4, lamp: "on" }
+---
+name: FreeSWITCH BLF and intercom (Polycom IP 331)
+phones:
+  desk:
+    profile: lab-fs-udp
+    account: lab-1005
+    model: polycom-ip331
+    lines: 1
+    keys: [ { key: 2, blf: "1006" } ]   # the IP 331 has two line keys: use the second for BLF
+  b: { profile: lab-fs-udp, account: lab-1006 }
+  c: { profile: lab-fs-udp, account: lab-1007, auto_answer: true }
+steps:
+  - desk.expect_key: { key: 2, lamp: idle }
+  - b.dial: ${c.ext}
+  - desk.expect_key: { key: 2, lamp: busy }
+  - b.hangup
+  - desk.expect_key: { key: 2, lamp: idle }
+  - b.dial: "81005"
+  - desk.expect_intercom
+  - b.expect_audio: { from: desk }
+  - b.hangup

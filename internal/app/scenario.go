@@ -24,7 +24,10 @@ type ScenarioHost struct {
 
 var scenarioSeq atomic.Int64
 
-var _ scenario.Host = ScenarioHost{}
+var (
+	_ scenario.Host         = ScenarioHost{}
+	_ scenario.EmulatedHost = ScenarioHost{}
+)
 
 func (h ScenarioHost) Setup(refs []scenario.PhoneRef) ([]string, func(), error) {
 	m := h.Manager
@@ -63,6 +66,12 @@ func (h ScenarioHost) Setup(refs []scenario.PhoneRef) ([]string, func(), error) 
 		s := *r.Slot
 		inlineAcc[s.AccountID] = true
 		s.ID = fmt.Sprintf("scenario-%d-%s", run, r.Alias)
+		if s.Emulated() {
+			var err error
+			if s, err = normalizeEmulation(s); err != nil {
+				return nil, nil, fmt.Errorf("phone %s: %w", r.Alias, err)
+			}
+		}
 		ids[i] = s.ID
 		slots = append(slots, s)
 	}
@@ -81,6 +90,9 @@ func (h ScenarioHost) Setup(refs []scenario.PhoneRef) ([]string, func(), error) 
 				}
 				if st.EarlyMedia != s.EarlyMedia {
 					p.SetEarlyMedia(s.EarlyMedia)
+				}
+				if st.Emulation != nil && st.Emulation.DND {
+					p.SetDND(false)
 				}
 			}
 		}

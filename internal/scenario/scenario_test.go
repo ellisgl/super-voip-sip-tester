@@ -315,3 +315,56 @@ func TestRunStoppedAndTimeout(t *testing.T) {
 		t.Errorf("timeout: %q", res.Steps[0].Error)
 	}
 }
+
+func TestParseEmulated(t *testing.T) {
+	src := `
+name: emu
+phones:
+  a:
+    profile: p
+    account: x
+    model: yealink-t28p
+    modules: 1
+    keys:
+      - { key: 7, blf: "1006", pickup: "**" }
+      - { module: 1, key: 2, kind: speeddial, value: "9196", label: Echo }
+steps:
+  - a.press_key: 7
+  - a.press_key: { key: 2, module: 1 }
+  - a.dnd: true
+  - a.expect_key: { key: 7, lamp: ringing }
+  - a.expect_mwi
+  - a.expect_subscription: dialog
+  - a.expect_check_sync: reboot
+  - a.expect_intercom
+`
+	scs, err := Parse([]byte(src), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := scs[0].Phones[0].Slot
+	if s.Model != "yealink-t28p" || s.Modules != 1 || len(s.Keys) != 2 {
+		t.Fatalf("slot %+v", s)
+	}
+	if k := s.Keys[0]; k.Index != 7 || k.Kind != "blf" || k.Value != "1006" || k.Pickup != "**" {
+		t.Errorf("key 0 %+v", k)
+	}
+	if k := s.Keys[1]; k.Module != 1 || k.Index != 2 || k.Kind != "speeddial" || k.Label != "Echo" {
+		t.Errorf("key 1 %+v", k)
+	}
+	for _, bad := range []string{
+		"keys: [ { blf: '1' } ]",                             // no position
+		"keys: [ { key: 1, kind: lamp } ]",                   // unknown kind
+		"keys: [ { key: 1, blf: '' } ]",                      // BLF without a number
+		"keys: [ { key: 1, dnd: '' }, { key: 1, dnd: '' } ]", // twice
+		"keys: { key: 1 }",                                   // not a list
+	} {
+		_, err := Parse([]byte("phones:\n  a: { profile: p, account: x, model: m, "+bad+" }\nsteps: [ a.answer ]\n"), "")
+		if err == nil {
+			t.Errorf("%s: no error", bad)
+		}
+	}
+	if _, err := Parse([]byte("phones: { a: A }\nsteps: [ { a.expect_key: { lamp: busy } } ]\n"), ""); err == nil {
+		t.Error("expect_key without key: no error")
+	}
+}

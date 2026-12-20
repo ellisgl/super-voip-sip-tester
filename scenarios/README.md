@@ -38,6 +38,28 @@ current workspace (in svst-cli: `--workspace`, default the active one). A mappin
 `name`, `lines` (1–4, default 2), `auto_answer`, `early_media` and `register: false` (don't wait
 for registration, e.g. to test a failure). `{ phone: "Phone 1", register: false }` does the same for a workspace phone.
 
+**Emulated phones.** `model` (an ID such as `yealink-t28p`, `cisco-7960`, `polycom-ip331`;
+the list is in the app's Model menu and `docs/user-guide.md`) makes an inline phone act like
+that desk phone: its User-Agent, check-sync, intercom auto-answer and keys. It also takes `mac`
+(default: generated from the vendor prefix), `module_type`, `modules` (expansion modules),
+`blf_list` (one RFC 4662 list subscription for all BLF keys) and `keys`:
+
+```yaml
+  boss:
+    profile: lab-ast-udp
+    account: lab-1005
+    model: yealink-t28p
+    keys:
+      - { key: 7, blf: "1006", label: Sales, pickup: "**" }   # short form: <kind>: <value>
+      - { key: 8, kind: presence, value: "1006" }
+      - { module: 1, key: 1, speeddial: "9196" }              # module 1 needs modules: 1
+      - { key: 9, kind: dnd }
+```
+
+Kinds: `line`, `blf`, `presence`, `speeddial`, `voicemail`, `park`, `intercom`, `dnd`. `key` is
+1-based across the phone's line and programmable keys (on a module: across its pages).
+Line keys nobody assigns follow the phone's lines.
+
 Before the first step, each phone must be registered (unless `register: false`) with every line idle.
 When the scenario ends, passed or failed, its calls are hung up.
 
@@ -64,6 +86,8 @@ the action's main argument (shown first below). `line` is 1-based. Without it, a
 | `attended_transfer` | **with**, line | Joins the far ends of `line` and line `with` (REFER + Replaces) |
 | `reinvite` | **codec**, line | Switch codec (`pcmu`, `g722`, …) or refresh (no codec) |
 | `auto_answer` / `early_media` | **on** | Switch the phone's setting (put back after the run) |
+| `press_key` | **key**, module | Emulated phone: press a key (BLF/presence/speed dial dial out; a ringing BLF key with `pickup` picks up; a line key answers or resumes; DND toggles) |
+| `dnd` | **on** | Emulated phone: do-not-disturb (calls get 486); turned off after the run |
 
 ### Expectations
 
@@ -84,6 +108,11 @@ Each waits up to `within` (default in brackets) for the condition, then fails wi
 | `expect_mos` (15s) | **min**, direction, within, line | estimated MOS ≥ min (`rx`, `tx` or `both`; needs RTCP) |
 | `expect_transfer` (10s) | **contains**, within, line | a transfer we started reports this text |
 | `expect_timer` (2m) | **refreshes**, within, line | the session timer was refreshed at least this many times |
+| `expect_key` (5s) | **lamp**, key, module, within | an emulated phone's key lamp: `off`, `idle`, `ringing`, `busy`, `held`, `offline`, `on`, `error` |
+| `expect_mwi` (10s) | **waiting**, new, within | message-summary says waiting (default `true`), with at least `new` new messages |
+| `expect_subscription` (10s) | **event**, target, status, within | a SUBSCRIBE (`dialog`, `presence`, `message-summary`) is `active` (or the given status) |
+| `expect_check_sync` (10s) | **action**, count, within | the PBX sent check-sync (`count` times, default 1); action `fetch`, `fetch+reboot`, `reboot`, `re-register` |
+| `expect_intercom` (5s) | within, line | a line was answered automatically as an intercom call |
 
 ## svst-cli
 
