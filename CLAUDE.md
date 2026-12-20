@@ -46,6 +46,7 @@ audio checks. See `PLAN.md` for the design and roadmap.
 - `make -C lab test`: every lab check (reference clients + probe)
 - `make package-linux` / `package-macos` / `package-windows`: installers in `bin/dist/` (each on its own OS; `release.yml` on tags `v*`)
 - `make docs-shots`: UI test, then copy the README screenshots to `docs/screenshots/`
+- `make social-preview`: render `build/social-preview.svg` to `site/social-preview.png` (GitHub social preview, site og:image)
 
 ## Gotchas (found in Phases 0–2, details in PLAN.md §8)
 - Asterisk matches endpoints by From user, FreeSWITCH by auth user.

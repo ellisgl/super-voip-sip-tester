@@ -23,7 +23,7 @@ else
 GOTAGS := -tags nolibopusfile
 endif
 
-.PHONY: all app cli server frontend bindings run test lab-test scenarios ui-test notices icons docs-shots package-linux package-macos package-windows
+.PHONY: all app cli server frontend bindings run test lab-test scenarios ui-test notices icons social-preview docs-shots package-linux package-macos package-windows
 
 all: app cli
 
@@ -79,6 +79,10 @@ notices:
 # Icons from build/appicon.svg (needs inkscape + python3-pil; the results are committed).
 icons:
 	scripts/gen-icons.sh
+
+# Social preview (GitHub Settings → Social preview, and the site's og:image): 1280×640 PNG.
+social-preview:
+	inkscape build/social-preview.svg --export-type=png --export-width=1280 --export-filename=site/social-preview.png
 
 # Installers, in bin/dist/. Each runs on its own OS (CI: release.yml).
 #   Linux:   .deb, .rpm, Arch package and a .tar.gz
