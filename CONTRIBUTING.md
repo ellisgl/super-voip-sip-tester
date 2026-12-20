@@ -93,9 +93,20 @@ listed at the top of that file. `make icons` re-renders the icons from
 
 ## Pull requests
 
+`main` is protected: every change reaches it through a pull request, and the
+maintainer merges it once CI is green.
+
+1. Fork the repository (maintainers: make a branch, e.g. `fix/<what>` or `phase8/<step>`).
+2. Commit your change there and push it.
+3. Open a pull request against `main`. CI runs on it: `make test` and a build on Linux,
+   macOS and Windows (`build (…)`), then the lab job (`lab`: integration tests and the
+   example scenarios against the Docker lab). All four must pass.
+4. If `main` moved on, click **Update branch** (or rebase): the branch has to be up to
+   date with `main` before it can be merged. Merged branches are deleted.
+
 - Keep each pull request to one change, and describe how you tested it (unit, lab, UI).
-- CI runs `make test` and builds on Linux, macOS and Windows, then the lab job
-  (integration tests, scenarios, UI test).
+- Force-pushing `main` and deleting it are blocked. Releases are tags (`v*`) on commits
+  already in `main`.
 - Report bugs with the PBX and its version, the profile (transport, media, codecs), and a
   SIP log export (`.txt` or `.pcap`). Remove passwords and hostnames you don't want to
   share.
