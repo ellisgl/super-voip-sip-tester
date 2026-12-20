@@ -60,7 +60,7 @@ docs-shots: ui-test
 run: app
 	./$(OUT) $(ARGS)
 
-test:
+test: frontend/node_modules
 	go vet ./internal/... ./cmd/svst-probe ./cmd/svst-cli ./scenarios && go test ./internal/... ./cmd/svst-probe ./cmd/svst-cli
 	go run ./cmd/svst-cli check scenarios
 	$(GOENV) go vet $(GOTAGS) ./cmd/svst

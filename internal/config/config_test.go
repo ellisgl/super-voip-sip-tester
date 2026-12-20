@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -88,7 +89,7 @@ func TestFileSecrets(t *testing.T) {
 		t.Fatal(v)
 	}
 	st, _ := os.Stat(filepath.Join(dir, insecureSecretsFile))
-	if st.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 { // Windows has no Unix modes
 		t.Fatalf("perm %v", st.Mode().Perm())
 	}
 }

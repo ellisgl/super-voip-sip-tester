@@ -99,10 +99,10 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
 
-      - name: Packages (Opus)
+      - name: Packages (Opus; GTK 4 and WebKitGTK 6 for the wails3 tool)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libopus-dev libopusfile-dev pkg-config
+          sudo apt-get install -y --no-install-recommends libopus-dev libopusfile-dev pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
 
       - name: Install wails3
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}
