@@ -823,7 +823,7 @@ anyone who can reach the host can control the PBXs.
 - [x] **7d Config + service:** `[[pbx]]` connections, keychain passwords, lab presets, Manager methods (connect, command, events as Wails events), bindings
 - [x] **7e PBX console panel:** UI, command presets, event filter, read-only switch, ARI views (channels, bridges, endpoints), phone/call links; UI test
 - [x] **7f Scenario steps:** `pbx_command` and `expect_pbx_event` (global steps naming a console connection), `scenarios/lab-pbx.yaml`; the emulated-phone lab test sends its FreeSWITCH events through `internal/pbxapi`
-- [ ] **7g Docs + release:** user guide (PBX console), lab guide (trunks, APIs), developer guide; tag `v1.2.0-beta.1`
+- [x] **7g Docs + release:** user guide (PBX console), lab guide (trunks, APIs), developer guide; tag `v1.2.0-beta.1`
 
 #### 7.5 Decisions (2026-12-20)
 
@@ -831,6 +831,16 @@ anyone who can reach the host can control the PBXs.
   calls and settings away from the phones' `internal` profile and its tests.
 - The console is read-only by default, with a per-connection switch (on for the lab presets).
 - ARI gets built-in views (channels, bridges, endpoints), not a raw REST console, for now.
+
+Phase 7 shipped in v1.2.0-beta.1. Where it differs from the plan above: the lab presets
+start read-only too (the switch lasts until the app quits; saved connections keep it);
+besides the built-in views, ARI also takes `METHOD /path` commands on the console's
+command line (read-only: `GET` only), which `pbx_command` uses; the scenario steps are
+global (`pbx_command`, `expect_pbx_event`, naming a connection) rather than
+`pbx.ami`/`pbx.esl`/`pbx.ari` targets. Found on the way: Asterisk 24 can leave a Stasis
+app stuck if the events WebSocket closes while it is writing (the client closes in a
+quiet moment); FreeSWITCH's core DB (`show channels`, registrations) lags, hence
+`pbx_command … within`; subscription NOTIFYs are now applied in CSeq order.
 
 ### Phase 8: Code / DX enhancement (v1.2.0-beta.2)
 - Add code comments, so people new to the languages used can easily follow
