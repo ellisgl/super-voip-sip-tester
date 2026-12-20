@@ -2,7 +2,9 @@
 # socket (docs/lab.md "PBX APIs"), through the app's PBX console connections. They are
 # read-only (the lab presets start that way), so these steps only look: commands that
 # read, events, and a change the connection must refuse. A step connects when needed;
-# connections a scenario opened are closed at its end.
+# connections a scenario opened are closed at its end. FreeSWITCH writes calls and
+# registrations to its core database asynchronously: `within` repeats a command until
+# its answer is right.
 ---
 name: AMI and ARI see a call
 phones:
@@ -39,7 +41,7 @@ steps:
   - a.dial: ${b.ext}
   - both.expect_connected
   - expect_pbx_event: { conn: lab-fs-esl, name: CHANNEL_ANSWER, phone: b }
-  - pbx_command: { conn: lab-fs-esl, cmd: show registrations, expect: "${b.ext}," }
+  - pbx_command: { conn: lab-fs-esl, cmd: show registrations, expect: "${b.ext},", within: 3s }
   - a.hangup
   - expect_pbx_event: { conn: lab-fs-esl, name: CHANNEL_HANGUP_COMPLETE, phone: a }
   - all.expect_idle

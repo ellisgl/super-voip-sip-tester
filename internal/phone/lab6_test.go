@@ -91,15 +91,38 @@ var pbxCases = []pbxCase{
 	{"freeswitch", "lab-fs-udp", "svst-freeswitch"},
 }
 
-// sendCheckSync makes the PBX send a check-sync NOTIFY to ext.
-func sendCheckSync(t *testing.T, c pbxCase, ext, notify string) {
+// sendCheckSync makes the PBX send a check-sync NOTIFY to ext, registered with User-Agent ua.
+func sendCheckSync(t *testing.T, c pbxCase, ext, notify, ua string) {
 	t.Helper()
 	switch c.name {
 	case "asterisk":
 		labExec(t, c.container, "asterisk", "-rx", fmt.Sprintf("pjsip send notify %s endpoint %s", notify, ext))
 	default:
+		// FreeSWITCH writes registrations asynchronously, and check_sync needs this phone's:
+		// wait for it (by User-Agent: an earlier phone's registration of ext may still be listed).
 		host := envOr("LAB_BIND_IP", "127.0.0.1")
-		labExec(t, c.container, "fs_cli", "-x", fmt.Sprintf("sofia profile internal check_sync %s@%s", ext, host))
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		esl, err := pbxapi.Dial(ctx, pbxapi.Config{Kind: pbxapi.ESL, Host: host, Password: "ClueCon"})
+		if err != nil {
+			t.Fatalf("event socket: %v", err)
+		}
+		defer esl.Close()
+		last := ""
+		for {
+			r, err := esl.Command(ctx, "sofia status profile internal reg "+ext)
+			if err != nil {
+				t.Fatalf("%s (%s) is not registered on FreeSWITCH: %v\n%s", ext, ua, err, last)
+			}
+			last = r.Text
+			if strings.Contains(r.Text, ext+"@") && strings.Contains(r.Text, ua) {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		if r, err := esl.Command(ctx, fmt.Sprintf("sofia profile internal check_sync %s@%s", ext, host)); err != nil || !r.OK {
+			t.Fatalf("check_sync: %v %s", err, r.Text)
+		}
 	}
 }
 
@@ -147,7 +170,7 @@ func TestLabEmulated(t *testing.T) {
 				if !strings.Contains(shown, "Yealink SIP-T28P") {
 					t.Errorf("PBX does not show the User-Agent %q:\n%s", ua, shown)
 				}
-				sendCheckSync(t, c, "1005", "yealink-check-cfg")
+				sendCheckSync(t, c, "1005", "yealink-check-cfg", ua)
 				s := y.waitFor(t, "check-sync", 10*time.Second, func(s State) bool {
 					return s.Emulation.CheckSync != nil && s.Emulation.CheckSync.Count == 1
 				})
@@ -162,7 +185,7 @@ func TestLabEmulated(t *testing.T) {
 
 			t.Run("check-sync reboot", func(t *testing.T) {
 				p := newEmuPhone(t, 0, c.profile, "1005", "cisco-7960", nil, nil)
-				sendCheckSync(t, c, "1005", "cisco-check-cfg")
+				sendCheckSync(t, c, "1005", "cisco-check-cfg", p.State().Emulation.UserAgent)
 				s := p.waitFor(t, "check-sync", 10*time.Second, func(s State) bool {
 					return s.Emulation.CheckSync != nil && s.Emulation.CheckSync.Count == 1
 				})

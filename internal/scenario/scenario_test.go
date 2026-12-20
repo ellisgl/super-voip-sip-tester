@@ -469,6 +469,7 @@ steps:
 	for _, c := range []struct{ step, want string }{
 		{`pbx_command: { conn: lab-ast-ami, cmd: core show channels, expect: "PJSIP/9999-" }`, `the answer has no "PJSIP/9999-"`},
 		{`pbx_command: { conn: lab-ast-ami, cmd: "Originate Channel=x" }`, "read-only"},
+		{`pbx_command: { conn: lab-ast-ami, cmd: show, expect: "nothing", within: 300ms }`, `not within 300ms: the answer has no "nothing"`},
 		{`pbx_command: { conn: lab-ast-ami, cmd: status, ok: false }`, "the PBX accepted it"},
 		{`expect_pbx_event: { conn: lab-ast-ami, name: Newchannel, phone: b, within: 50ms }`, "no Newchannel about b within 50ms (2 events"},
 		{`pbx_command: { conn: nope, cmd: status }`, `connect nope`},

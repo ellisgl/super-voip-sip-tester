@@ -117,7 +117,7 @@ step connects when needed and a scenario closes the connections it opened. See
 | `press_key` | **key**, module | Emulated phone: press a key (BLF/presence/speed dial dial out; a ringing BLF key with `pickup` picks up; a line key answers or resumes; DND toggles) |
 | `dnd` | **on** | Emulated phone: do-not-disturb (calls get 486); turned off after the run |
 | `provision` | | Provisioned phone: fetch the files again and restart with them (check with `expect_provisioned`) |
-| `pbx_command` | **cmd**, **conn**, expect, ok | No phone. Sends a command on a PBX console connection (`lab-ast-ami`, `lab-ast-ari`, `lab-fs-esl`, or your own): the console's syntax, read-only unless the connection allows changes. Fails unless the PBX says OK (`ok: false`: unless it refuses, a read-only refusal included) and the answer contains `expect` |
+| `pbx_command` | **cmd**, **conn**, expect, ok, within | No phone. Sends a command on a PBX console connection (`lab-ast-ami`, `lab-ast-ari`, `lab-fs-esl`, or your own): the console's syntax, read-only unless the connection allows changes. Fails unless the PBX says OK (`ok: false`: unless it refuses, a read-only refusal included) and the answer contains `expect`. With `within`, sends it again (every 250 ms) until the answer is right |
 
 ### Expectations
 

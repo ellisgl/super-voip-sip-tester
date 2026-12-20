@@ -154,7 +154,7 @@ var specs = map[string]spec{
 	"provision":           {},
 
 	// PBX console connections (Phase 7): global steps, the connection is named.
-	"pbx_command":        {global: true, primary: "cmd", required: []string{"conn", "cmd"}, args: args("conn", str, "cmd", str, "expect", str, "ok", boolean)},
+	"pbx_command":        {global: true, primary: "cmd", required: []string{"conn", "cmd"}, args: args("conn", str, "cmd", str, "expect", str, "ok", boolean, "within", within)},
 	"expect_pbx_event":   {global: true, expect: true, within: 5 * time.Second, primary: "name", required: []string{"conn"}, args: args("conn", str, "name", str, "contains", str, "phone", str, "within", within)},
 	"expect_provisioned": {expect: true, within: 30 * time.Second, primary: "status", args: args("status", argSpec{kind: kEnum, enum: []string{"usable", "ok", "warnings", "failed"}}, "file", str, "max_warnings", argSpec{kind: kInt}, "within", within)},
 }

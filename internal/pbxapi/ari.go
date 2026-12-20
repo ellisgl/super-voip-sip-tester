@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -86,9 +87,20 @@ func (a *ariClient) auth() string {
 	return "Basic " + base64.StdEncoding.EncodeToString([]byte(a.cfg.User+":"+a.cfg.Password))
 }
 
+// Close says goodbye with a WebSocket close frame and waits (up to a second) for the
+// server's, reading what is still on the way. Dropping the TCP connection with unread
+// events makes it reset, and Asterisk (seen on 24.0) can then leave the Stasis app
+// stuck: every later connection to it hangs until Asterisk restarts.
 func (a *ariClient) Close() error {
 	var err error
 	if a.ws != nil {
+		_ = a.ws.SetWriteDeadline(time.Now().Add(time.Second))
+		if werr := wsutil.WriteClientMessage(a.ws, ws.OpClose, ws.NewCloseFrameBody(ws.StatusNormalClosure, "")); werr == nil {
+			select {
+			case <-a.Done(): // the reader saw the server's close (or EOF)
+			case <-time.After(time.Second):
+			}
+		}
 		err = a.ws.Close()
 	}
 	a.finish(errClosed)
@@ -99,6 +111,10 @@ func (a *ariClient) read() {
 	for {
 		b, err := wsutil.ReadServerText(a.ws)
 		if err != nil {
+			var closed wsutil.ClosedError
+			if errors.As(err, &closed) {
+				err = errClosed
+			}
 			a.finish(err)
 			return
 		}

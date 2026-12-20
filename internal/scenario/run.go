@@ -509,7 +509,7 @@ func (r *runner) step(ctx context.Context, st Step) (string, error) {
 	}
 	switch st.Action {
 	case "pbx_command":
-		return r.pbxCommand(st)
+		return r.pbxCommand(ctx, st)
 	case "expect_pbx_event":
 		return r.expectPBXEvent(ctx, st, sp)
 	}
@@ -1164,7 +1164,34 @@ func (r *runner) pbxConn(st Step) (PBXHost, string, error) {
 	return ph, conn, nil
 }
 
-func (r *runner) pbxCommand(st Step) (string, error) {
+// pbxCommand sends a command; with within, it sends it again until the answer is
+// right (e.g. for PBX state that is written asynchronously).
+func (r *runner) pbxCommand(ctx context.Context, st Step) (string, error) {
+	w, err := r.arg(st, "within", "")
+	if err != nil {
+		return "", err
+	}
+	if w == "" {
+		return r.pbxCommandOnce(st)
+	}
+	wait, _ := parseDur(w)
+	deadline := time.Now().Add(wait)
+	for {
+		d, err := r.pbxCommandOnce(st)
+		var ro *pbxapi.ErrReadOnly
+		if err == nil || errors.As(err, &ro) || time.Now().After(deadline) {
+			if err != nil && !errors.As(err, &ro) {
+				err = fmt.Errorf("not within %s: %w", wait, err)
+			}
+			return d, err
+		}
+		if sleep(ctx, 250*time.Millisecond); ctx.Err() != nil {
+			return d, ctx.Err()
+		}
+	}
+}
+
+func (r *runner) pbxCommandOnce(st Step) (string, error) {
 	ph, conn, err := r.pbxConn(st)
 	if err != nil {
 		return "", err
