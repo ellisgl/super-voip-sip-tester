@@ -32,6 +32,8 @@ func cmdProvision(args []string, stdout, stderr io.Writer) int {
 	url := fl.String("url", "", "provisioning server: tftp://, http(s)://, ftp:// or file:// (a folder)")
 	fl.Var(&files, "file", "import a file instead of fetching (repeat, in the model's order)")
 	fl.Var(&dhcp, "dhcp", "simulated DHCP option CODE=VALUE, e.g. 66=http://host/ (repeat)")
+	discovery := fl.String("discovery", "", "find the server: hostlease (this computer's lease), inform (send ONE DHCPINFORM; opt-in), lab (DHCP DISCOVER, lab network only)")
+	iface := fl.String("interface", "", "network interface for -discovery")
 	user := fl.String("user", "", "server login user")
 	password := fl.String("password", os.Getenv("SVST_PROVISION_PASSWORD"), "server login password (or $SVST_PROVISION_PASSWORD)")
 	ca := fl.String("ca", "", "extra CA file (PEM) for HTTPS")
@@ -60,8 +62,16 @@ func cmdProvision(args []string, stdout, stderr io.Writer) int {
 	if *mac == "" {
 		*mac = m.GenerateMAC("svst-cli")
 	}
-	pv := config.Provisioning{URL: *url, User: *user, CAFile: *ca, ClientCert: *cert, ClientKey: *key, Insecure: *insecure, Files: files}
+	pv := config.Provisioning{URL: *url, Interface: *iface, User: *user, CAFile: *ca, ClientCert: *cert, ClientKey: *key, Insecure: *insecure, Files: files}
 	switch {
+	case *discovery != "":
+		switch d := config.Discovery(*discovery); d {
+		case config.DiscoverHostLease, config.DiscoverInform, config.DiscoverLab:
+			pv.Discovery = d
+		default:
+			fmt.Fprintf(stderr, "svst-cli provision: -discovery %q: want hostlease, inform or lab\n", *discovery)
+			return exitUsage
+		}
 	case len(files) > 0:
 		pv.Discovery = config.DiscoverFile
 	case len(dhcp) > 0:
@@ -76,7 +86,7 @@ func cmdProvision(args []string, stdout, stderr io.Writer) int {
 			pv.DHCPOptions = append(pv.DHCPOptions, config.DHCPOption{Code: code, Value: v})
 		}
 	case *url == "":
-		fmt.Fprintln(stderr, "svst-cli provision: give -url, -file or -dhcp")
+		fmt.Fprintln(stderr, "svst-cli provision: give -url, -file, -dhcp or -discovery")
 		return exitUsage
 	}
 	for _, o := range overrides {

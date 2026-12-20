@@ -1,3 +1,5 @@
+//go:build !linux
+
 package provision
 
 import (
@@ -8,12 +10,12 @@ import (
 	"github.com/EllisGL/super-voip-sip-tester/internal/models"
 )
 
-// Inform sends one DHCPINFORM (step 6f).
+// Inform is Linux-only (raw packet sockets).
 func Inform(ctx context.Context, iface string, m *models.Model) ([]config.DHCPOption, []Note, error) {
-	return nil, nil, errors.New("DHCPINFORM probe: not available yet")
+	return nil, nil, errors.New("DHCPINFORM probe: only available on Linux; use simulated DHCP or this computer's lease")
 }
 
-// LabDHCP runs DISCOVER/OFFER on the lab's isolated network (step 6f).
+// LabDHCP only runs in the lab's Linux container.
 func LabDHCP(ctx context.Context, iface string, m *models.Model, mac string) ([]config.DHCPOption, []Note, error) {
-	return nil, nil, errors.New("lab DHCP: not available yet")
+	return nil, nil, errors.New("lab DHCP: only available on Linux, inside the lab (docs/lab.md)")
 }

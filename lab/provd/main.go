@@ -12,6 +12,8 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
+	"net/http"
 	"os"
 	"strconv"
 )
@@ -47,6 +49,8 @@ func main() {
 	key := fs.String("key", env("PROVD_KEY", "/lab/certs/server.key"), "HTTPS key")
 	ca := fs.String("ca", env("PROVD_CA", "/lab/certs/ca.crt"), "CA for client certificates")
 	out := fs.String("out", "", "render: output directory")
+	root := fs.String("root", "", "serve this folder (ast or fs) at / as well, for TFTP option 66/150 hosts")
+	dhcpIf := fs.String("dhcp", "", "also run the lab DHCP server on this interface (isolated lab network only)")
 	_ = fs.Parse(os.Args[2:])
 
 	files, devs, err := render(*dir, *devices, *host, *httpPort, *tftpPort)
@@ -64,8 +68,18 @@ func main() {
 		fmt.Printf("%d files for %d devices in %s\n", len(files), len(devs), *out)
 	case "serve":
 		s := newServer(files, devs)
+		s.root = *root
+		errc := make(chan error, 5)
+		if *dhcpIf != "" {
+			mux := http.NewServeMux()
+			s.extra = map[string]http.HandlerFunc{"/_dhcp": func(w http.ResponseWriter, r *http.Request) { mux.ServeHTTP(w, r) }}
+			pbx := *root
+			if pbx == "" {
+				pbx = "ast"
+			}
+			go func() { errc <- serveDHCP(*dhcpIf, net.ParseIP(*host), pbx, mux) }()
+		}
 		log.Printf("provd: %d files for %d devices on %s (HTTP %d, HTTPS %d, TFTP %d, FTP %d)", len(files), len(devs), *host, *httpPort, *httpsPort, *tftpPort, *ftpPort)
-		errc := make(chan error, 4)
 		go func() { errc <- s.serveHTTP(fmt.Sprintf("%s:%d", *host, *httpPort)) }()
 		go func() { errc <- s.serveHTTPS(fmt.Sprintf("%s:%d", *host, *httpsPort), *cert, *key, *ca) }()
 		go func() { errc <- s.serveTFTP(fmt.Sprintf("%s:%d", *host, *tftpPort)) }()

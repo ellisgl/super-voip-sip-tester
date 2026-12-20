@@ -5,10 +5,10 @@ COMPOSE := docker compose
 FORCE ?=
 UP_BUILD ?= --build   # CI builds the images first (with a cache) and passes UP_BUILD=
 
-.PHONY: help up down restart build logs ps certs reset status smoke calltest webrtctest probe test ast-cli fs-cli provd-golden provd-log
+.PHONY: help up down restart build logs ps certs reset status smoke calltest webrtctest probe dhcptest test ast-cli fs-cli provd-golden provd-log
 
 help:
-	@echo "Targets: up down restart build logs ps status smoke calltest webrtctest probe test certs reset ast-cli fs-cli"
+	@echo "Targets: up down restart build logs ps status smoke calltest webrtctest probe dhcptest test certs reset ast-cli fs-cli provd-golden provd-log"
 	@echo "  make calltest ARGS='--only asterisk -v'   pass options to a test client"
 	@echo "  make certs FORCE=1   regenerate certificates (e.g. after changing LAB_BIND_IP)"
 
@@ -23,7 +23,7 @@ up: certs
 	@$(MAKE) --no-print-directory status
 
 down:
-	$(COMPOSE) down
+	$(COMPOSE) --profile dhcp down
 
 restart: down up
 
@@ -55,7 +55,11 @@ webrtctest:
 probe:
 	cd .. && go run ./cmd/svst-probe register $(ARGS) && go run ./cmd/svst-probe call $(ARGS)
 
-test: smoke calltest webrtctest probe
+# Emulated phones' DHCP discovery on the isolated lab network (never the host's network)
+dhcptest:
+	@./scripts/dhcptest.sh
+
+test: smoke calltest webrtctest probe dhcptest
 
 # Emulated phones: render lab/provd's templates for 127.0.0.1 into internal/provision's
 # golden files (run after changing templates or devices.yaml, and commit the result).
@@ -67,7 +71,7 @@ provd-log:
 	@curl -s http://$${LAB_BIND_IP:-127.0.0.1}:8780/_log | python3 -m json.tool
 
 reset:
-	$(COMPOSE) --profile clients down -v
+	$(COMPOSE) --profile clients --profile dhcp down -v
 	rm -rf certs
 
 ast-cli:

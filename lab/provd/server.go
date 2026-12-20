@@ -48,6 +48,8 @@ type server struct {
 	log   []entry
 	seq   int
 	ctl   ctl
+	root  string                      // a folder also served at / (ast: /x.cfg is /ast/x.cfg)
+	extra map[string]http.HandlerFunc // more control endpoints (/_dhcp)
 }
 
 func newServer(files map[string][]byte, devs []Rendered) *server {
@@ -75,6 +77,9 @@ func (s *server) file(p string) ([]byte, bool) {
 		return nil, false
 	}
 	b, ok := s.files[p]
+	if !ok && s.root != "" {
+		b, ok = s.files[s.root+"/"+p]
+	}
 	return b, ok
 }
 
@@ -82,6 +87,9 @@ func (s *server) file(p string) ([]byte, bool) {
 
 func (s *server) handler(proto string) http.Handler {
 	mux := http.NewServeMux()
+	for p, h := range s.extra {
+		mux.HandleFunc(p, h)
+	}
 	mux.HandleFunc("/_log", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()

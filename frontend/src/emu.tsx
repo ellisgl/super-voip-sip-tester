@@ -283,10 +283,11 @@ export function ProvisioningFields(props: { slot: PhoneSlot; setSlot: (s: PhoneS
           <button class="small" onClick={() => P({ dhcpOptions: [...opts, { code: model.provisioning?.dhcpOptions?.[0] ?? 66, value: "" }] })}>+ Option</button>
         </div>
       )}
-      {(pv.discovery === "hostlease" || pv.discovery === "inform") && (
-        <label>Interface<input value={pv.interface ?? ""} placeholder="automatic (default route)" onInput={(e) => P({ interface: val(e) })} /></label>
+      {(pv.discovery === "hostlease" || pv.discovery === "inform" || pv.discovery === "lab") && (
+        <label>Interface<input value={pv.interface ?? ""} placeholder={pv.discovery === "hostlease" ? "automatic (default route)" : "required, e.g. eth0"} onInput={(e) => P({ interface: val(e) })} /></label>
       )}
-      {pv.discovery === "inform" && <p class="hint warn">Sends one DHCPINFORM on this interface (it never asks for an address). Needs raw socket rights.</p>}
+      {pv.discovery === "inform" && <p class="hint warn">Sends one DHCPINFORM from this computer's own address on this interface, at most one every 30 s. It never asks for an address and creates no lease. Linux only; needs root or CAP_NET_RAW.</p>}
+      {pv.discovery === "lab" && <p class="hint warn">Full DHCP DISCOVER with the phone's MAC, only on the lab's isolated network ({"172.31.69.0/24"}); refused on any other interface. Meant for the lab's svst-cli container (docs/lab.md).</p>}
       <p class="hint">Files this model asks for: {files || "–"}</p>
       <details>
         <summary>Server login and TLS</summary>

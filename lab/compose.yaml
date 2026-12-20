@@ -77,6 +77,38 @@ services:
       timeout: 3s
       retries: 12
 
+  # ---- Lab DHCP (profile "dhcp": `make -C lab dhcptest`) ----
+  # A second provd on an isolated network (internal: true, no route out, not the host's
+  # network): DHCP plus the files on the standard ports (TFTP 69, HTTP 80, FTP 21). The
+  # emulated phones' real DHCP DISCOVER and INFORM run only here, from svst-cli in the
+  # dhcpclient container (docs/lab.md).
+  provd-dhcp:
+    profiles: [dhcp]
+    image: svst-lab/provd:dev
+    container_name: svst-provd-dhcp
+    command: ["-host", "172.31.69.2", "-http", "80", "-https", "443", "-tftp", "69", "-ftp", "21", "-root", "ast", "-dhcp", "eth0"]
+    networks:
+      labdhcp:
+        ipv4_address: 172.31.69.2
+    volumes:
+      - ./provd/templates:/lab/provd/templates:ro
+      - ./provd/devices.yaml:/lab/provd/devices.yaml:ro
+      - ./certs:/lab/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://172.31.69.2/_dhcp >/dev/null"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  dhcpclient:
+    profiles: [dhcp]
+    image: svst-lab/provd:dev
+    entrypoint: ["/svst-cli"]
+    cap_add: [NET_RAW]
+    networks: [labdhcp]
+    volumes:
+      - ../bin/svst-cli-lab:/svst-cli:ro   # static build (make -C lab dhcptest)
+
   # ---- Test clients (profile "clients": not started by `up`; run via make calltest / webrtctest) ----
   baresip:
     profiles: [clients]
@@ -102,3 +134,11 @@ services:
     environment:
       LAB_BIND_IP: ${LAB_BIND_IP:-127.0.0.1}
       LAB_BIND_IP6: ${LAB_BIND_IP6:-::1}
+
+networks:
+  labdhcp:
+    name: svst-labdhcp
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.69.0/24

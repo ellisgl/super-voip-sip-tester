@@ -124,6 +124,9 @@ jobs:
       - name: Start the lab
         run: make -C lab up UP_BUILD=
 
+      - name: Lab DHCP (isolated network, emulated phones' discovery)
+        run: make -C lab dhcptest
+
       - name: Lab tests (engine + manager + example scenarios)
         run: make lab-test
 
