@@ -1,0 +1,6 @@
+# LF everywhere (gofmt checks fail on CRLF checkouts on Windows).
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
+*.wav binary

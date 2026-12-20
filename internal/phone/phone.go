@@ -226,6 +226,7 @@ func (p *Phone) startLocked(rt *route) error {
 			ua.Close()
 			return fmt.Errorf("listen: %w", err)
 		}
+		waitUDPListener(ua)
 	} else {
 		dg.HandleFunc(p.handleIncoming)
 	}
@@ -234,6 +235,16 @@ func (p *Phone) startLocked(rt *route) error {
 	p.tickDone = make(chan struct{})
 	go p.ticker(ctx, p.tickDone)
 	return nil
+}
+
+// waitUDPListener waits for the UDP listener to be in sipgo's connection pool. sipgo reports
+// the listener ready before it adds the socket to the pool. A REGISTER sent in that window
+// misses the pool and tries to bind the same port again ("address already in use").
+func waitUDPListener(ua *sipgo.UserAgent) {
+	pool := ua.TransportLayer().Pool("udp")
+	for deadline := time.Now().Add(time.Second); pool != nil && pool.Size() == 0 && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+	}
 }
 
 func mediaCodecs(names []string) ([]media.Codec, error) {
