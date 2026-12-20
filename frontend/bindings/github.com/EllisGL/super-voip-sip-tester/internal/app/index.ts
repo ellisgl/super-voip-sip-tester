@@ -4,5 +4,6 @@
 export type {
     CodecInfo,
     ConfigView,
-    LogSel
+    LogSel,
+    ModelInfo
 } from "./models.js";

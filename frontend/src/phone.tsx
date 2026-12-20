@@ -2,6 +2,7 @@ import { sourceLabel } from "./audio";
 import { useState } from "preact/hooks";
 import { DTMF_MODES, Svc, type Audio, type ConfigView, type Line, type PhoneState, type Route } from "./api";
 import { useAction, useUI } from "./ui";
+import { KeyPanel } from "./emu";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
 const DTMF_TEST = "1234567890*#";
@@ -167,6 +168,7 @@ export function PhoneCard(props: {
         <div class="title">
           <span class="tone-dot" title={`Beacon ${p.toneHz} Hz`} style={{ background: toneColor(p.index) }} />
           <strong>{p.name}</strong>
+          {p.emulation && <span class="model-badge" title={`${p.emulation.userAgent}\nMAC ${p.emulation.mac}\n${p.emulation.setup === "provisioned" ? "Provisioned" : "Manual setup"}`}>{p.emulation.name}</span>}
           <span class="muted">{p.identity}</span>
         </div>
         <div class="head-buttons">
@@ -216,6 +218,8 @@ export function PhoneCard(props: {
         )}
         {!active && line.last && <div class="lcd-small">Last call: {line.last}</div>}
       </div>
+
+      {p.emulation && <KeyPanel state={p} onLine={setSel} />}
 
       <div class="lines">
         {p.lines.map((l) => (

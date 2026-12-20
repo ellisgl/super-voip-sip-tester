@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { DTMF_MODES, Svc, type Account, type ConfigView, type PhoneSlot, type PhoneState, type Profile } from "./api";
 import { AudioFields } from "./audio";
+import { ModelFields } from "./emu";
 import { useAction, useUI } from "./ui";
 
 const TRANSPORTS = ["udp", "tcp", "tls", "ws", "wss"] as const;
@@ -169,6 +170,8 @@ export function GearPanel(props: { cfg: ConfigView; state: PhoneState; slot: Pho
           </div>
           <p class="hint">Test tone {state.toneHz} Hz (set by the phone's position).</p>
         </fieldset>
+
+        <ModelFields cfg={cfg} slot={slot} setSlot={setSlot} />
 
         <AudioFields value={slot.audio} onChange={(audio) => setSlot({ ...slot, audio })} />
 

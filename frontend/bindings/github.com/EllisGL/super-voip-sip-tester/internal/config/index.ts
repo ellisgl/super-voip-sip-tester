@@ -3,16 +3,23 @@
 
 export {
     DTMFMode,
+    Discovery,
     IPFamily,
+    KeyKind,
     Lookup,
     MediaMode,
+    Setup,
     Transport
 } from "./models.js";
 
 export type {
     Account,
     Audio,
+    DHCPOption,
+    Key,
     PhoneSlot,
     Profile,
+    Provisioning,
+    Setting,
     Workspace
 } from "./models.js";

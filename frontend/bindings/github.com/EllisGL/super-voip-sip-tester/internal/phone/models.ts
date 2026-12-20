@@ -60,6 +60,20 @@ export interface Audio {
 }
 
 /**
+ * CheckSync records the last check-sync NOTIFY the phone got.
+ */
+export interface CheckSync {
+    "count": number;
+    "at": number;
+    "event": string;
+
+    /**
+     * what the phone did: "fetch + reboot", "re-register", ...
+     */
+    "action": string;
+}
+
+/**
  * DTMF records digits sent and received on a line, by method.
  */
 export interface DTMF {
@@ -80,6 +94,115 @@ export interface DTMF {
      */
     "info": string;
 }
+
+/**
+ * Emulation is the state of an emulated phone model (PLAN.md Phase 6).
+ */
+export interface Emulation {
+    /**
+     * catalog ID
+     */
+    "model": string;
+
+    /**
+     * "Yealink SIP-T28P"
+     */
+    "name": string;
+    "mac": string;
+    "userAgent": string;
+
+    /**
+     * manual | provisioned
+     */
+    "setup": string;
+
+    /**
+     * keys on the phone itself (line + programmable)
+     */
+    "bodyKeys": number;
+    "lineKeys": number;
+    "modules": ModuleState[] | null;
+
+    /**
+     * assigned keys only
+     */
+    "keys": KeyState[] | null;
+    "mwi"?: MWI | null;
+    "dnd": boolean;
+    "subs": SubState[] | null;
+    "checkSync"?: CheckSync | null;
+    "provision"?: Provision | null;
+}
+
+/**
+ * KeyState is one assigned key and its lamp.
+ */
+export interface KeyState {
+    /**
+     * 0 = phone, 1.. = expansion module
+     */
+    "module": number;
+
+    /**
+     * 1-based, across pages
+     */
+    "index": number;
+    "kind": string;
+    "label": string;
+    "value"?: string;
+    "lamp": Lamp;
+    "detail"?: string;
+}
+
+/**
+ * Lamp is the state a key's LED shows.
+ */
+export enum Lamp {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * nothing to show (or not subscribed)
+     */
+    LampOff = "",
+
+    /**
+     * monitored party is free (green)
+     */
+    LampIdle = "idle",
+
+    /**
+     * monitored party has an incoming call (flashing)
+     */
+    LampRinging = "ringing",
+
+    /**
+     * monitored party is on a call (red)
+     */
+    LampBusy = "busy",
+
+    /**
+     * the call is on hold
+     */
+    LampHeld = "held",
+
+    /**
+     * presence closed / not registered
+     */
+    LampOffline = "offline",
+
+    /**
+     * feature on (DND, messages waiting)
+     */
+    LampOn = "on",
+
+    /**
+     * subscription failed
+     */
+    LampError = "error",
+};
 
 export interface Line {
     "index": number;
@@ -131,6 +254,11 @@ export interface Line {
      * how the previous call ended
      */
     "last"?: string;
+
+    /**
+     * answered automatically as an intercom/paging call
+     */
+    "intercom"?: boolean;
 }
 
 export enum LineStatus {
@@ -170,12 +298,126 @@ export enum LineStatus {
 };
 
 /**
+ * MWI is the message-waiting state of the phone's mailbox (RFC 3842).
+ */
+export interface MWI {
+    "waiting": boolean;
+    "new": number;
+    "old": number;
+
+    /**
+     * Message-Account
+     */
+    "account"?: string;
+
+    /**
+     * unix ms of the last NOTIFY
+     */
+    "at": number;
+}
+
+/**
+ * ModuleState is an attached expansion module.
+ */
+export interface ModuleState {
+    /**
+     * 1-based
+     */
+    "index": number;
+    "name": string;
+
+    /**
+     * per page
+     */
+    "keys": number;
+    "pages": number;
+}
+
+/**
  * Peer is the line of one of our phones at the other end of a call (set by the app).
  */
 export interface Peer {
     "id": string;
     "name": string;
     "line": number;
+}
+
+/**
+ * Provision is the result of the last provisioning run (set by the app).
+ */
+export interface Provision {
+    /**
+     * fetching | ok | warnings | failed
+     */
+    "status": string;
+
+    /**
+     * how the server was found, e.g. "fixed URL", "simulated DHCP option 66"
+     */
+    "source": string;
+
+    /**
+     * provisioning server
+     */
+    "url"?: string;
+
+    /**
+     * unix ms
+     */
+    "at": number;
+
+    /**
+     * in request order
+     */
+    "files": ProvisionFile[] | null;
+
+    /**
+     * problems found in the files
+     */
+    "warnings": ProvisionNote[] | null;
+
+    /**
+     * accounts found
+     */
+    "accounts": number;
+
+    /**
+     * keys found
+     */
+    "keys": number;
+
+    /**
+     * why it failed
+     */
+    "error"?: string;
+
+    /**
+     * discovery and fetch steps
+     */
+    "log"?: string[] | null;
+}
+
+export interface ProvisionFile {
+    "name": string;
+    "url": string;
+
+    /**
+     * ok | missing | skipped | error
+     */
+    "status": string;
+    "size": number;
+    "error"?: string;
+}
+
+export interface ProvisionNote {
+    /**
+     * info | warning | error
+     */
+    "level": string;
+    "file"?: string;
+    "line"?: number;
+    "key"?: string;
+    "message": string;
 }
 
 /**
@@ -307,6 +549,28 @@ export interface State {
     "earlyMedia": boolean;
     "lines": Line[] | null;
     "error"?: string;
+
+    /**
+     * set for emulated phone models
+     */
+    "emulation"?: Emulation | null;
+}
+
+/**
+ * SubState is one SUBSCRIBE dialog (BLF, presence, MWI).
+ */
+export interface SubState {
+    "event": string;
+    "target": string;
+
+    /**
+     * pending | active | terminated | failed
+     */
+    "status": string;
+    "code"?: number;
+    "reason"?: string;
+    "expires"?: number;
+    "notifies": number;
 }
 
 /**

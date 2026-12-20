@@ -4,6 +4,9 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as config$0 from "../config/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as models$0 from "../models/models.js";
 
 export interface CodecInfo {
     "name": string;
@@ -26,6 +29,11 @@ export interface ConfigView {
      * account ID -> password stored
      */
     "hasPassword": { [_ in string]?: boolean } | null;
+
+    /**
+     * emulated phone models
+     */
+    "models": (ModelInfo | null)[] | null;
 }
 
 /**
@@ -35,3 +43,8 @@ export interface LogSel {
     "phoneId": string;
     "callId": string;
 }
+
+/**
+ * ModelInfo is a catalog entry as the UI needs it.
+ */
+export type ModelInfo = models$0.Model;

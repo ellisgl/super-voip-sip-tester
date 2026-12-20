@@ -28,6 +28,7 @@ button.icon { padding: 2px 8px; background: transparent; border-color: transpare
 button.icon:hover { border-color: var(--line); }
 button.icon.on { color: var(--ok); }
 button.icon.small { font-size: 12px; padding: 0 6px; }
+button.small { font-size: 12px; padding: 2px 8px; align-self: flex-start; }
 input, select, textarea {
   background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%;
 }
@@ -118,7 +119,7 @@ input:focus, select:focus, textarea:focus { outline: 1px solid var(--accent); }
 .drawer label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 13px; }
 .drawer label.check input { width: auto; }
 .drawer .row { display: flex; gap: 8px; align-items: flex-end; }
-.drawer .row > label { flex: 1; }
+.drawer .row > label { flex: 1; min-width: 0; }
 .drawer .row > label.narrow { flex: 0 0 100px; }
 .drawer .buttons { display: flex; gap: 8px; }
 .drawer details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
@@ -241,3 +242,41 @@ textarea.code { font: 12.5px/18px ui-monospace, Menlo, Consolas, monospace; heig
 .rec-link { color: inherit; text-decoration: underline dotted; }
 .audio-fields .row { align-items: flex-end; }
 .audio-fields button.pick { flex: 0 0 auto; }
+
+/* Emulated phones (Phase 6) */
+.model-badge { font-size: 11px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--accent); white-space: nowrap; }
+.keypanel { border: 1px solid var(--line); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+.keypanel-head { display: flex; align-items: center; gap: 6px; }
+.keypanel-head .grow { flex: 1; }
+.keypanel .tabs { display: flex; gap: 4px; }
+.keypanel .tabs button { padding: 2px 8px; font-size: 12px; }
+.keypanel .tabs button.sel { border-color: var(--accent); }
+.keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 4px; }
+.key { display: flex; align-items: center; gap: 6px; padding: 3px 6px; font-size: 12px; text-align: left; min-width: 0; }
+.key.unused { opacity: 0.45; }
+.key-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lamp { width: 9px; height: 9px; border-radius: 2px; background: #333a45; flex: none; }
+.lamp.idle { background: var(--ok); }
+.lamp.on { background: var(--bad); }
+.lamp.ringing { background: var(--bad); animation: pulse 0.4s infinite alternate; }
+.lamp.busy { background: var(--bad); }
+.lamp.held { background: var(--warn); animation: pulse 1.2s infinite alternate; }
+.lamp.offline { background: #333a45; outline: 1px solid var(--muted); }
+.lamp.error { background: var(--warn); }
+.mwi { font-size: 12px; color: var(--muted); }
+.mwi.on { color: var(--bad); font-weight: 600; }
+button.dnd { color: var(--bad); border-color: var(--bad); }
+.pages { display: flex; gap: 4px; }
+.subs { display: flex; flex-wrap: wrap; gap: 8px; }
+.subs .bad { color: var(--bad); }
+.keyedit { display: flex; flex-direction: column; gap: 4px; }
+.keyrow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding-bottom: 4px; border-bottom: 1px dashed var(--line); }
+.keyrow > select, .keyrow > input { width: auto; }
+.keyrow .idx { width: 60px; }
+.keyrow .grow { flex: 1 1 110px; min-width: 0; }
+.keyrow .lbl { flex: 1 1 80px; min-width: 0; }
+.keyrow .pick { width: 52px; }
+.drawer fieldset { min-width: 0; }
+.drawer .row > button { flex: none; align-self: flex-end; margin-bottom: 4px; }
+.card-head .title strong { white-space: nowrap; }
+.prov { display: flex; flex-direction: column; gap: 8px; }

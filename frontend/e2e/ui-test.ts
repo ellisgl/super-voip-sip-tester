@@ -164,6 +164,46 @@ try {
     await d.waitFor({ state: "detached" });
   });
 
+  await check("emulated phone: Phone 2 acts like a Yealink T28P with a BLF key on Phone 1", async () => {
+    const p1 = card("Phone 1");
+    const p2 = card("Phone 2");
+    const ext1 = (await p1.locator(".title .muted").textContent())!.split("@")[0];
+    await p2.getByTitle("Settings").click();
+    const d = page.locator("aside.drawer");
+    await d.waitFor();
+    await d.locator("label", { hasText: "Act like" }).locator("select").selectOption("yealink-t28p");
+    await d.locator("label", { hasText: "Expansion module" }).waitFor();
+    await d.getByRole("button", { name: "+ Key" }).click();
+    const row = d.locator(".keyrow").first();
+    await row.locator("input.grow").fill(ext1);
+    await row.locator("input.lbl").fill("Phone 1");
+    await shot("04c-gear-model");
+    await d.getByRole("button", { name: "Apply" }).click();
+    await d.waitFor({ state: "detached" });
+
+    await p2.locator(".model-badge", { hasText: "SIP-T28P" }).waitFor({ timeout: T });
+    await p2.locator(".badge.ok").waitFor({ timeout: T });
+    const blf = p2.locator(".keys .key", { hasText: "Phone 1" });
+    await blf.locator(".lamp.idle").waitFor({ timeout: T });
+    await p1.getByRole("button", { name: "Phone 2" }).click();
+    await blf.locator(".lamp.busy, .lamp.ringing").first().waitFor({ timeout: T });
+    await shot("04d-keypanel");
+    await p1.getByRole("button", { name: "Hang up" }).click();
+    await blf.locator(".lamp.idle").waitFor({ timeout: T });
+    await p2.getByRole("button", { name: "DND" }).click();
+    await p2.locator("button.dnd").waitFor({ timeout: T });
+    await p2.getByRole("button", { name: "DND" }).click();
+
+    // Back to a generic softphone.
+    await p2.getByTitle("Settings").click();
+    await d.waitFor();
+    await d.locator("label", { hasText: "Act like" }).locator("select").selectOption("");
+    await d.getByRole("button", { name: "Apply" }).click();
+    await d.waitFor({ state: "detached" });
+    await p2.locator(".badge.ok").waitFor({ timeout: T });
+    if (await p2.locator(".keypanel").count()) throw new Error("key panel still shown");
+  });
+
   const panel = page.locator("aside.scen");
   await check("scenario panel opens with the lab examples", async () => {
     await page.getByRole("button", { name: "▶ Scenarios" }).click();

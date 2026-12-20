@@ -169,6 +169,17 @@ func (s *PhoneService) ExportSIPLog(sel []app.LogSel, format string) (string, er
 func (s *PhoneService) SetAutoAnswer(id string, on bool) error { return s.m.SetAutoAnswer(id, on) }
 func (s *PhoneService) SetEarlyMedia(id string, on bool) error { return s.m.SetEarlyMedia(id, on) }
 
+// Emulated phones (Phase 6).
+
+// PressKey presses a key of an emulated phone (module 0 = the phone body). It returns
+// the line used when the key placed or answered a call, or -1.
+func (s *PhoneService) PressKey(id string, module, index int) (int, error) {
+	return s.m.PressKey(id, module, index)
+}
+
+// SetDND turns do-not-disturb on or off (not saved).
+func (s *PhoneService) SetDND(id string, on bool) error { return s.m.SetDND(id, on) }
+
 // Transfer sends a blind transfer (REFER) on a connected line.
 func (s *PhoneService) Transfer(id string, line int, target string) error {
 	return s.m.Transfer(id, line, target)

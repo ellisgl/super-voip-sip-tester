@@ -150,6 +150,14 @@ export function PickWAV(): $CancellablePromise<string> {
     return $Call.ByID(1498102678);
 }
 
+/**
+ * PressKey presses a key of an emulated phone (module 0 = the phone body). It returns
+ * the line used when the key placed or answered a call, or -1.
+ */
+export function PressKey(id: string, $module: number, index: number): $CancellablePromise<number> {
+    return $Call.ByID(530793891, id, $module, index);
+}
+
 export function Reapply(id: string): $CancellablePromise<void> {
     return $Call.ByID(2031241972, id);
 }
@@ -223,6 +231,13 @@ export function SendDTMF(id: string, line: number, digits: string, how: string):
 
 export function SetAutoAnswer(id: string, on: boolean): $CancellablePromise<void> {
     return $Call.ByID(1877689346, id, on);
+}
+
+/**
+ * SetDND turns do-not-disturb on or off (not saved).
+ */
+export function SetDND(id: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(712132639, id, on);
 }
 
 export function SetEarlyMedia(id: string, on: boolean): $CancellablePromise<void> {

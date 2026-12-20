@@ -67,6 +67,14 @@ export interface Audio {
 }
 
 /**
+ * DHCPOption is one DHCP option value, as entered for DiscoverSimulated.
+ */
+export interface DHCPOption {
+    "code": number;
+    "value": string;
+}
+
+/**
  * DTMFMode is how a phone sends DTMF by default (it always detects all three).
  */
 export enum DTMFMode {
@@ -92,6 +100,46 @@ export enum DTMFMode {
 };
 
 /**
+ * Discovery is how a provisioned phone finds its provisioning server (PLAN.md §6.2).
+ */
+export enum Discovery {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * Provisioning.URL (no network traffic)
+     */
+    DiscoverFixed = "",
+
+    /**
+     * files imported from disk (Provisioning.Files)
+     */
+    DiscoverFile = "file",
+
+    /**
+     * DHCP options entered by hand (no packets)
+     */
+    DiscoverSimulated = "simulated",
+
+    /**
+     * the options in the OS's own DHCP lease (no packets)
+     */
+    DiscoverHostLease = "hostlease",
+
+    /**
+     * one DHCPINFORM from the host (opt-in; allocates nothing)
+     */
+    DiscoverInform = "inform",
+
+    /**
+     * full DISCOVER/OFFER, only on the lab's isolated network
+     */
+    DiscoverLab = "lab",
+};
+
+/**
  * IPFamily restricts signalling and media to one IP version.
  */
 export enum IPFamily {
@@ -103,6 +151,74 @@ export enum IPFamily {
     IPAuto = "",
     IPv4 = "ipv4",
     IPv6 = "ipv6",
+};
+
+/**
+ * Key is one programmable key. Module 0 is the phone itself; 1..n are expansion modules.
+ * Index counts from 1 across all pages of the phone or module.
+ */
+export interface Key {
+    "module": number;
+    "index": number;
+    "kind": KeyKind;
+    "value": string;
+    "label": string;
+
+    /**
+     * Pickup is dialed before Value when a BLF key is pressed while its lamp rings
+     * (directed call pickup, e.g. "**" on FreePBX). "" = press always dials Value.
+     */
+    "pickup": string;
+}
+
+/**
+ * KeyKind is what a programmable key does.
+ */
+export enum KeyKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * a call appearance of the phone's account
+     */
+    KeyLine = "line",
+
+    /**
+     * busy lamp: dialog state of Value (RFC 4235); press dials it
+     */
+    KeyBLF = "blf",
+
+    /**
+     * presence of Value (PIDF); press dials it
+     */
+    KeyPresence = "presence",
+
+    /**
+     * press dials Value
+     */
+    KeySpeedDial = "speeddial",
+
+    /**
+     * message-waiting lamp (RFC 3842); press dials Value
+     */
+    KeyVoicemail = "voicemail",
+
+    /**
+     * press dials Value (a park slot or the park code)
+     */
+    KeyPark = "park",
+
+    /**
+     * press dials Value (the PBX's intercom code + extension)
+     */
+    KeyIntercom = "intercom",
+
+    /**
+     * press toggles do-not-disturb (calls are refused with 486)
+     */
+    KeyDND = "dnd",
 };
 
 /**
@@ -172,6 +288,47 @@ export interface PhoneSlot {
      */
     "earlyMedia": boolean;
     "audio": Audio;
+
+    /**
+     * Emulated phone (Phase 6). Model "" is a generic phone: the rest is ignored.
+     * internal/models ID
+     */
+    "model": string;
+
+    /**
+     * aa:bb:cc:dd:ee:ff
+     */
+    "mac": string;
+
+    /**
+     * expansion module ID; "" = the model's first
+     */
+    "moduleType": string;
+
+    /**
+     * expansion modules attached
+     */
+    "modules": number;
+
+    /**
+     * "" manual | provisioned
+     */
+    "setup": Setup;
+
+    /**
+     * manual key assignments
+     */
+    "keys": Key[] | null;
+
+    /**
+     * RFC 4662 list URI for BLF keys ("" = one SUBSCRIBE per key)
+     */
+    "blfList": string;
+
+    /**
+     * Setup = provisioned
+     */
+    "provisioning": Provisioning;
 }
 
 /**
@@ -290,6 +447,96 @@ export interface Profile {
      */
     "sessionTimer": number;
 }
+
+/**
+ * Provisioning holds a provisioned phone's settings. The provisioning server password is
+ * kept in Secrets under ProvisioningSecretID(slot); passwords found in provisioning files
+ * stay in memory.
+ */
+export interface Provisioning {
+    "discovery": Discovery;
+
+    /**
+     * URL is the provisioning server: tftp://host[:port]/dir, http(s)://host[:port]/dir or
+     * ftp://host[:port]/dir. The model's file names are added to it.
+     */
+    "url": string;
+
+    /**
+     * DiscoverFile: local files, in model order
+     */
+    "files": string[] | null;
+
+    /**
+     * DiscoverSimulated
+     */
+    "dhcpOptions": DHCPOption[] | null;
+
+    /**
+     * hostlease, inform, lab
+     */
+    "interface": string;
+
+    /**
+     * HTTP/FTP user ("" = the model's FTP default)
+     */
+    "user": string;
+
+    /**
+     * HTTPS: extra trusted CA
+     */
+    "caFile": string;
+
+    /**
+     * HTTPS client certificate (PEM)
+     */
+    "clientCert": string;
+    "clientKey": string;
+
+    /**
+     * HTTPS: skip certificate checks
+     */
+    "insecure": boolean;
+
+    /**
+     * local changes, applied over the files
+     */
+    "overrides": Setting[] | null;
+
+    /**
+     * Profile settings the files can't express: media mode, codecs etc. come from this
+     * profile when set; server, port and transport always come from the files.
+     */
+    "baseProfileId": string;
+}
+
+/**
+ * Setting is one raw provisioning setting (vendor key and value), used for overrides.
+ */
+export interface Setting {
+    "key": string;
+    "value": string;
+}
+
+/**
+ * Setup is how an emulated phone gets its accounts and keys (PLAN.md §6.3).
+ */
+export enum Setup {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * profile + account of the slot, keys from Slot.Keys
+     */
+    SetupManual = "",
+
+    /**
+     * accounts and keys from provisioning files
+     */
+    SetupProvisioned = "provisioned",
+};
 
 export enum Transport {
     /**
