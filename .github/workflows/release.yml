@@ -32,7 +32,7 @@ jobs:
             name: windows-amd64
     runs-on: ${{ matrix.os }}
     env:
-      HAS_MACOS_CERT: ${{ secrets.MACOS_CERT_P12 != '' }}
+      HAS_MACOS_CERT: ${{ secrets.MACOS_CERT_P12 != '' && secrets.MACOS_CERT_PASSWORD != '' && secrets.MACOS_SIGN_IDENTITY != '' }}
     defaults:
       run:
         shell: bash

@@ -50,7 +50,7 @@ Download the package for your system from the
 | Fedora 40+ | `.rpm` | `sudo dnf install ./svst_*.rpm` |
 | Arch | `.pkg.tar.zst` | `sudo pacman -U svst_*.pkg.tar.zst` |
 | Other Linux | `.tar.gz` | needs GTK 4, WebKitGTK 6.0 and libopus |
-| macOS 11+ (Apple Silicon) | `.dmg` | Unsigned builds: right-click the app, then **Open**, the first time |
+| macOS 11+ (Apple Silicon) | `.dmg` | Not notarized: the first time, open it, then allow it in System Settings → Privacy & Security → **Open Anyway** (or run `xattr -dr com.apple.quarantine "/Applications/Super VoIP SIP Tester.app"`) |
 | Windows 10/11 (64-bit) | `-setup.exe` or `.zip` | Needs the WebView2 runtime (Windows 11 and up-to-date Windows 10 have it) |
 
 Every package also includes `svst-cli`, the headless scenario runner.
