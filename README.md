@@ -122,3 +122,7 @@ make PUREGO=1 # no cgo: no Opus and no audio devices
 BSD-3-Clause © EllisGL. Third-party licenses are in
 [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES). The test lab in `lab/` is development
 infrastructure only and is not shipped.
+
+Phone model names (Cisco, Aastra, Grandstream, Panasonic, Polycom, VTech, Yealink) are
+trademarks of their owners. They are used only to say which phone's behaviour an emulated
+phone follows; this project is not affiliated with or endorsed by them.
