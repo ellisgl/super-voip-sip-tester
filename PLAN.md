@@ -842,11 +842,117 @@ app stuck if the events WebSocket closes while it is writing (the client closes 
 quiet moment); FreeSWITCH's core DB (`show channels`, registrations) lags, hence
 `pbx_command … within`; subscription NOTIFYs are now applied in CSeq order.
 
-### Phase 8: Code / DX enhancement (v1.2.0-beta.2)
-- Add code comments, so people new to the languages used can easily follow
-- Find / Fix potenial bugs and security issues
-- Find and implement potential optimizations
-- Protect the main branch and force PRs
+### Phase 8: Code / DX enhancement (planned 2026-12-20, target v1.2.0-beta.2)
+
+No new features: make the code easier to read, safer and faster, and change how it gets
+onto `main`.
+
+1. **Comments** so people new to Go or TypeScript can follow the code.
+2. **Bugs and security issues:** found with tools, fuzzing and a review.
+3. **Optimizations:** profile the usual workloads and fix what is hot.
+4. **Protect `main`:** every change goes through a pull request with green CI.
+
+Where things stand (2026-12-20): about 19,000 lines of Go (not counting tests), with about
+1,050 comment lines; every `internal/` package has a package doc, the `cmd/` programs
+don't. About 2,500 lines of TS/TSX with 39 comment lines. `go vet` is the only static
+analysis. `main` has no protection.
+
+#### 8.1 Protecting `main`
+
+A repository ruleset on `main`:
+- changes come through a pull request; no approval required (a solo maintainer can't
+  approve their own PR)
+- required status checks: `build (ubuntu-24.04)`, `build (macos-15)`,
+  `build (windows-2022)`, `lab`; the branch must be up to date before merging
+- no force-pushes, no deletion
+- bypass: the repository admin (the owner), for emergencies
+
+From then on work happens on branches (`phase8/<step>`, `fix/<what>`), each a PR that the
+owner merges. CI already runs on pull requests (`ci.yml`): check that it does for PRs
+from branches of this repository. Tags (`v*`) and `release.yml` are unchanged.
+CONTRIBUTING.md says how to send a PR.
+
+#### 8.2 Comments
+
+- **Every package, file and exported identifier** gets a doc comment that says what it is
+  for, not what its name already says. Add package docs to `cmd/svst`, `cmd/svst-cli`,
+  `cmd/svst-probe` and `lab/provd`.
+- **"Why" comments** on the code a newcomer would trip over: goroutines and their
+  lifetimes (who stops them, what they wait on), locks and what they guard, channels that
+  close, the diago/sipgo/Asterisk/FreeSWITCH quirks (link the CLAUDE.md gotcha), timeouts.
+- **Frontend:** a header comment on each `src/` file and component, the state each
+  component keeps, how Wails events and bindings reach it.
+- **Not** line-by-line explanations of the language: a **"Reading this code"** section in
+  the developer guide covers the Go and TypeScript idioms the code uses (goroutines,
+  channels and `select`, `context` cancellation, `defer`, interfaces and embedding, error
+  wrapping; Preact components, hooks, `useEffect` cleanups), with pointers into the code
+  where each shows up.
+- Check with `go doc` that every package reads as a whole; a test fails when an exported
+  identifier in `internal/` has no doc comment (small, in `make test`).
+
+#### 8.3 Bugs and security
+
+**Tools** (pinned versions, permissive licenses, `make lint` and a CI step):
+- `govulncheck` (Go team, BSD-3): known vulnerabilities in the code paths we use.
+- `staticcheck` (MIT): bugs and dead code. Fix what it finds; any suppression gets a
+  comment saying why.
+- `bun x tsc --noEmit` already runs; add `noUnusedLocals`/`noUnusedParameters` if they
+  turn up nothing alarming.
+
+**Fuzz tests** (Go native fuzzing, short runs in `make test`, longer ones by hand) for
+everything that parses what a PBX or a file sends us: dialog-info, PIDF, message-summary
+and multipart NOTIFY bodies; provisioning file parsers for each model; AMI blocks, ESL
+events, ARI JSON; `CheckReadOnly` (no input that it allows may be a write: e.g. several
+`Action:` lines, CLI commands with `;` or newlines); the scenario parser and `${…}`
+expansion.
+
+**Review**, with findings fixed or written down:
+- **Secrets:** passwords only in the keychain or memory; never in logs, SIP log exports,
+  reports, scenario artifacts or error messages (check `Authorization` headers in pcap and
+  text exports).
+- **TLS:** where `Insecure` can be set and that the UI shows it; CA/cert file loading.
+- **Files:** paths from scenario files, `file://` provisioning, `-file` in svst-cli, saving
+  scenario files (no writing outside the config folder), report and export paths.
+- **Network:** server mode (`-tags server`) binds where, with what access; provd and the
+  lab only on `LAB_BIND_IP`; the DHCP safety rules still hold (test it).
+- **PBX console:** read-only rules (with the fuzz test above), ARI/AMI credentials over
+  plain HTTP/TCP: warn in the UI when a non-lab connection has no TLS.
+- **Concurrency:** `go test -race` over the whole lab suite (it already runs), plus a
+  look at every goroutine that outlives a call or phone (the Phase 7 fixes found two).
+- **Dependencies:** `go list -m -u all`; update what is safe (not pion/ice past diago's,
+  no pion/webrtc v4), `make notices`.
+
+#### 8.4 Optimizations
+
+No numeric target: profile the usual workloads and fix what stands out.
+- Workloads: the example scenarios (`make scenarios`), 16 phones in calls at once with
+  the beacon check, the PBX console with a busy event stream, the UI with 16 cards.
+- Tools: `pprof` (CPU, heap, goroutines; an opt-in `SVST_PPROF=localhost:6060` in the app
+  and svst-cli), Go benchmarks for the hot paths found (beacon/DTMF detection, codecs,
+  resampler, SIP log), the browser's profiler for renders (a phone state update should
+  re-render one card, not all).
+- Record before/after numbers in the PR and in the developer guide.
+
+#### 8.5 Steps
+
+- [ ] **8a Protect `main`:** the ruleset (8.1); check CI on a PR from a branch; CONTRIBUTING.md
+- [ ] **8b Tooling:** `make lint` (govulncheck, staticcheck) and the CI step; fix what they find
+- [ ] **8c Fuzz tests:** parsers and `CheckReadOnly`; fix what they find
+- [ ] **8d Security review:** the 8.3 list; fixes, and notes for what stays
+- [ ] **8e Comments, Go:** package/file/exported docs, "why" comments; the doc-comment test
+- [ ] **8f Comments, frontend + guide:** TS comments; "Reading this code" in the developer guide
+- [ ] **8g Profiling and optimizations:** pprof hook, benchmarks, fixes with numbers
+- [ ] **8h Release:** full test runs, tag `v1.2.0-beta.2`
+
+Each step is one or more PRs. 8a comes first, so everything after it goes through PRs.
+
+#### 8.6 Decisions (2026-12-20)
+
+- Comments explain purpose and the non-obvious "why"; the language itself is covered once,
+  in the developer guide, not inline.
+- Tools: govulncheck and staticcheck (not gosec), plus fuzz tests and a manual review.
+- `main`: PR + all CI jobs green, no approval required, the owner can bypass.
+- Optimizations: profile and fix, no numeric target.
 
 ---
 
