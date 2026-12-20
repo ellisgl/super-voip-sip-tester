@@ -179,8 +179,9 @@ provisioning files.
 | Yealink SIP-T28P | 6 | 10 | up to 6 × EXP38 (38) or EXP39 (2 × 20) | `y000000000000.cfg`, `<mac>.cfg` |
 
 The emulation covers what a PBX can see and configure: SIP behaviour, keys and
-provisioning. It does not copy any phone's screens, menus or firmware. Product names
-belong to their owners and are used only to say which phone is meant.
+provisioning. It does not copy any phone's screens, menus or firmware. Product names are
+trademarks of their respective companies (see [Trademarks](../README.md#trademarks)) and
+are used only to say which phone is meant.
 
 ### Setting one up
 

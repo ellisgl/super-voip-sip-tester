@@ -123,6 +123,12 @@ BSD-3-Clause © EllisGL. Third-party licenses are in
 [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES). The test lab in `lab/` is development
 infrastructure only and is not shipped.
 
-Phone model names (Cisco, Aastra, Grandstream, Panasonic, Polycom, VTech, Yealink) are
-trademarks of their owners. They are used only to say which phone's behaviour an emulated
-phone follows; this project is not affiliated with or endorsed by them.
+### Trademarks
+
+Cisco® is a registered trademark of Cisco Systems, Inc. Aastra™ is a trademark of Mitel
+Networks Corporation. Grandstream™ is a trademark of Grandstream Networks, Inc.
+Panasonic® is a registered trademark of Panasonic Holdings Corporation. Polycom® and
+SoundPoint® are registered trademarks of HP Inc. VTech® is a registered trademark of
+VTech Holdings Limited. Yealink® is a registered trademark of Yealink Network Technology
+Co., Ltd. All other trademarks belong to their respective owners. Model names are used
+only to say which phone an emulated phone behaves like.
