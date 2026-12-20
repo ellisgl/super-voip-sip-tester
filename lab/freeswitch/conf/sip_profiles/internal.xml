@@ -1,0 +1,53 @@
+<!-- svst lab profile: UDP/TCP 5090, TLS 5091, WS 5066, WSS 7443 -->
+<profile name="internal">
+  <domains>
+    <domain name="all" alias="true" parse="false"/>
+  </domains>
+  <settings>
+    <param name="context" value="default"/>
+    <param name="dialplan" value="XML"/>
+    <param name="user-agent-string" value="svst-lab (FreeSWITCH)"/>
+    <param name="sip-trace" value="yes"/>
+    <param name="debug" value="0"/>
+
+    <param name="sip-ip" value="$${lab_bind_ip}"/>
+    <param name="rtp-ip" value="$${lab_bind_ip}"/>
+    <param name="sip-port" value="$${internal_sip_port}"/>
+
+    <!-- TLS -->
+    <param name="tls" value="true"/>
+    <param name="tls-only" value="false"/>
+    <param name="tls-sip-port" value="$${internal_tls_port}"/>
+    <param name="tls-bind-params" value="transport=tls"/>
+    <param name="tls-cert-dir" value="$${lab_tls_dir}"/>
+    <param name="tls-version" value="tlsv1.2"/>
+    <param name="tls-verify-policy" value="none"/>
+
+    <!-- WebSocket (certificate for WSS: tls-cert-dir/wss.pem) -->
+    <param name="ws-binding" value=":$${internal_ws_port}"/>
+    <param name="wss-binding" value=":$${internal_wss_port}"/>
+
+    <!-- Auth: accept any SIP domain, store registrations under $${domain} -->
+    <param name="auth-calls" value="true"/>
+    <param name="auth-all-packets" value="false"/>
+    <param name="challenge-realm" value="auto_from"/>
+    <param name="force-register-domain" value="$${domain}"/>
+    <param name="force-subscription-domain" value="$${domain}"/>
+    <param name="force-register-db-domain" value="$${domain}"/>
+
+    <!-- Media -->
+    <param name="inbound-codec-prefs" value="$${global_codec_prefs}"/>
+    <param name="outbound-codec-prefs" value="$${outbound_codec_prefs}"/>
+    <param name="inbound-late-negotiation" value="true"/>
+    <param name="rfc2833-pt" value="101"/>
+    <param name="dtmf-duration" value="2000"/>
+    <param name="rtp-timer-name" value="soft"/>
+    <param name="hold-music" value="$${hold_music}"/>
+    <param name="apply-candidate-acl" value="localnet.auto"/>
+    <param name="apply-candidate-acl" value="loopback.auto"/>
+
+    <param name="manage-presence" value="false"/>
+    <param name="NDLB-received-in-nat-reg-contact" value="true"/>
+    <param name="NDLB-force-rport" value="true"/>
+  </settings>
+</profile>

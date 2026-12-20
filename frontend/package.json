@@ -1,0 +1,18 @@
+{
+  "name": "svst-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build ./index.html --outdir dist --minify --entry-naming [name].[ext] --asset-naming [name].[ext] --chunk-naming [name].[ext]",
+    "dev": "bun build ./index.html --outdir dist --watch --entry-naming [name].[ext] --asset-naming [name].[ext] --chunk-naming [name].[ext]",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@wailsio/runtime": "3.1.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
+  }
+}

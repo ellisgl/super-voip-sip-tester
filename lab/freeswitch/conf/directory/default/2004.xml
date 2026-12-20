@@ -1,0 +1,17 @@
+<include>
+  <user id="2004">
+    <params>
+      <!-- Send calls back over the connection this phone registered on (like Asterisk
+           rewrite_contact=yes); softphones cannot accept new inbound TCP/TLS connections.
+           Not set on 3xxx: FreeSWITCH handles WS/WSS itself, and JsSIP's Contact says
+           transport=ws even on WSS, which this rewrite would break. -->
+      <param name="sip-force-contact" value="NDLB-connectile-dysfunction"/>
+      <param name="password" value="lab-2004"/>
+    </params>
+    <variables>
+      <variable name="user_context" value="default"/>
+      <variable name="effective_caller_id_name" value="SDES 2004"/>
+      <variable name="effective_caller_id_number" value="2004"/>
+    </variables>
+  </user>
+</include>

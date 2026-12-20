@@ -1,0 +1,21 @@
+# Go
+/bin/
+# build/ holds packaging sources (icons, nfpm, Info.plist, NSIS): tracked.
+cmd/svst/*.syso
+*.test
+*.out
+coverage.*
+
+# Wails / frontend (Phase 1)
+frontend/node_modules/
+frontend/dist/*
+!frontend/dist/.gitkeep
+
+# env
+.env
+.env.*.local
+
+# editors / OS
+.idea/
+.vscode/
+.DS_Store

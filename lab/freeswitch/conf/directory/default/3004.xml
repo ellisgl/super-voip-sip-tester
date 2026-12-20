@@ -1,0 +1,12 @@
+<include>
+  <user id="3004">
+    <params>
+      <param name="password" value="lab-3004"/>
+    </params>
+    <variables>
+      <variable name="user_context" value="default"/>
+      <variable name="effective_caller_id_name" value="WebRTC 3004"/>
+      <variable name="effective_caller_id_number" value="3004"/>
+    </variables>
+  </user>
+</include>

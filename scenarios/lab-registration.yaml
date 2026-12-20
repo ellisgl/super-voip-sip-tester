@@ -1,0 +1,22 @@
+# Registration over the less common paths, and a wrong password.
+name: Wrong password is rejected
+phones:
+  a: { profile: lab-ast-udp, account: lab-1008-badpw, register: false }
+steps:
+  - a.expect_registration: { status: failed, within: 10s }
+---
+name: TLS client certificate (Asterisk mTLS)
+phones:
+  a: { profile: lab-ast-mtls, account: lab-1006 }
+  b: { profile: lab-ast-udp, account: lab-1007, auto_answer: true }
+steps:
+  - a.expect_registered
+  - a.dial: ${b.ext}
+  - both.expect_audio
+  - a.hangup
+---
+name: FreeSWITCH TLS registration
+phones:
+  a: { profile: lab-fs-tls, account: lab-2005 }
+steps:
+  - a.expect_registered

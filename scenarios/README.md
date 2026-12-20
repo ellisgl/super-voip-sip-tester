@@ -1,0 +1,108 @@
+# Scenarios
+
+Scripted phone tests in YAML. They run in the app (toolbar **▶ Scenarios**) or headless with
+`svst-cli`, which writes JUnit XML and HTML reports for CI. The files here are examples for
+the lab (`lab/`); they use inline phones built from the lab presets, so they run on a fresh
+config:
+
+```sh
+make -C lab up
+make scenarios                       # = bin/svst-cli run --lab ... scenarios/; reports in bin/reports/
+bin/svst-cli run -v -run 'DTMF' scenarios/
+```
+
+## File format
+
+A file holds one or more scenarios, separated by `---`.
+
+```yaml
+name: Blind transfer                  # unique in the file (default: file name #n)
+description: A calls B, then transfers B to C.
+timeout: 2m                           # whole scenario (default 3m)
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }                   # inline: added for the run
+  b: { profile: lab-ast-udp, account: lab-1002, auto_answer: true }
+  c: "Phone 3"                                                     # a workspace phone, by name or ID
+steps:
+  - a.dial: ${b.ext}
+  - a,b.expect_audio                  # several phones: a,b — or both (2 phones) / all
+  - a.transfer: ${c.ext}
+  - a.expect_idle: { within: 10s }
+  - c.expect_audio: { from: b, within: 10s }
+  - c.hangup
+```
+
+**Phones.** Aliases are lower-case (`a`, `caller`, `pbx_b`). A string names a phone of the
+current workspace (in svst-cli: `--workspace`, default the active one). A mapping with
+`profile` and `account` (IDs from the config) makes an inline phone for the run. It also accepts
+`name`, `lines` (1–4, default 2), `auto_answer`, `early_media` and `register: false` (don't wait
+for registration, e.g. to test a failure). `{ phone: "Phone 1", register: false }` does the same for a workspace phone.
+
+Before the first step, each phone must be registered (unless `register: false`) with every line idle.
+When the scenario ends, passed or failed, its calls are hung up.
+
+**Steps** are `target.action: value` or `target.action: { arg: value, ... }`. A plain value sets
+the action's main argument (shown first below). `line` is 1-based. Without it, a step uses the phone's
+*current line*: the line of its last `dial`, `answer` or `expect_ringing`, or of the last step that gave `line`.
+
+**Variables** in values: `${b.ext}` (user part), `${b.domain}`, `${b.identity}`, `${b.uri}`,
+`${b.name}`, `${b.id}`, and `${env.NAME}` for environment variables.
+
+**Durations**: `500ms`, `3s`, `2m`, or a plain number of seconds.
+
+### Actions
+
+| Action | Arguments | |
+|---|---|---|
+| `wait` | **for** | Pause (no phone: `- wait: 2s`) |
+| `dial` | **to**, line | Number or `sip:` URI; uses a free line |
+| `answer` | line | Answers the ringing line |
+| `hangup` | line | Hangs up, declines or cancels |
+| `hold` / `unhold` | line | re-INVITE sendonly / sendrecv (not on WebRTC) |
+| `send_dtmf` | **digits**, mode, line | mode `rfc4733`, `inband`, `info` (default: the profile's) |
+| `transfer` | **to**, line | Blind transfer (REFER) |
+| `attended_transfer` | **with**, line | Joins the far ends of `line` and line `with` (REFER + Replaces) |
+| `reinvite` | **codec**, line | Switch codec (`pcmu`, `g722`, …) or refresh (no codec) |
+| `auto_answer` / `early_media` | **on** | Switch the phone's setting (put back after the run) |
+
+### Expectations
+
+Each waits up to `within` (default in brackets) for the condition, then fails with what it last saw.
+
+| Expectation | Arguments | Passes when |
+|---|---|---|
+| `expect_registered` (15s) | within | registered |
+| `expect_registration` (15s) | **status**, code, within | `registered`, `registering`, `failed` or `offline` (and the SIP code) |
+| `expect_ringing` (5s) | within, line | a line rings (it becomes the current line) |
+| `expect_ringback` (5s) | within, line | our call is ringing at the far end |
+| `expect_connected` / `expect_held` (5s) | within, line | the line is connected / on hold (by us) |
+| `expect_idle` (5s) | **last**, within, line | the line is idle; `last` must appear in how the call ended |
+| `expect_audio` (5s) | **from**, tx, within, line | the beacon is heard now: `from: peer` (default: any of our phones) or an alias. With `tx: true` (default), the far end must hear us too. Only works when the far end is one of our phones |
+| `expect_early_media` (5s) | **from**, within, line | beacon heard as early media (before the answer) |
+| `expect_dtmf` (5s) | **digits**, method, within, line | digits received (`method`: `any`, `rfc4733`, `inband`, `info`) |
+| `expect_codec` (5s) | **codec**, within, line | the call uses this codec |
+| `expect_mos` (15s) | **min**, direction, within, line | estimated MOS ≥ min (`rx`, `tx` or `both`; needs RTCP) |
+| `expect_transfer` (10s) | **contains**, within, line | a transfer we started reports this text |
+| `expect_timer` (2m) | **refreshes**, within, line | the session timer was refreshed at least this many times |
+
+## svst-cli
+
+```
+svst-cli run [flags] FILE|DIR...    exit 0 all passed, 1 a scenario failed, 2 usage / invalid files
+svst-cli check FILE|DIR...          validate only
+svst-cli actions
+```
+
+| Flag | |
+|---|---|
+| `--lab` | use the lab presets (passwords in memory), ignoring any config |
+| `--config DIR` | copy this config folder (default: the app's); runs never change it |
+| `--workspace NAME` | the workspace whose phones scenarios name |
+| `--junit FILE`, `--html FILE` | reports; failed scenarios include their SIP messages |
+| `--artifacts DIR` | each scenario's SIP messages as `.pcap` and `.txt` |
+| `-run REGEX` | only scenarios whose name matches |
+| `-v`, `--debug` | print steps as they run / SIP and media logs |
+| `--timeout D` | override every scenario's timeout |
+
+When svst-cli uses your config, passwords come from the OS keychain or `passwords.INSECURE.toml`
+as in the app. In CI, use `--lab` or a config with an insecure password file.

@@ -1,0 +1,23 @@
+github.com/gotranspile/g722
+https://github.com/gotranspile/g722
+License: BSD (as stated in the project README; the repository has no LICENSE file)
+
+Based on dgoncharov/g722tools, translated from C to Go using cxgo.
+
+Copyright (c) 2010 Dmitry Goncharov
+Distributed under the BSD license.
+
+Parts of this software have the following copyright
+Written by Steve Underwood <steveu@coppice.org>
+Copyright (C) 2005 Steve Underwood
+
+Despite my general liking of the GPL, I place my own contributions
+to this code in the public domain for the benefit of all mankind -
+even the slimy ones who might try to proprietize my work and use it
+to my detriment.
+
+Based on a single channel G.722 codec which is:
+
+***    Copyright (c) CMU    1993      *****
+Computer Science, Speech Group
+Chengxiang Lu and Alex Hauptmann

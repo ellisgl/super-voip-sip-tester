@@ -1,0 +1,32 @@
+# DTMF by every method. Asterisk turns SIP INFO into RFC 4733 for the far leg; stock
+# FreeSWITCH drops INFO DTMF, so it is not tested there. Methods need ~0.5 s between them.
+name: Asterisk DTMF
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-ast-udp, account: lab-1002, auto_answer: true }
+steps:
+  - a.dial: ${b.ext}
+  - both.expect_audio
+  - a.send_dtmf: { digits: "123", mode: rfc4733 }
+  - b.expect_dtmf: { digits: "123", method: rfc4733 }
+  - wait: 600ms
+  - a.send_dtmf: { digits: "456", mode: inband }
+  - b.expect_dtmf: { digits: "456", method: inband, within: 8s }
+  - wait: 600ms
+  - a.send_dtmf: { digits: "789", mode: info }
+  - b.expect_dtmf: { digits: "789", method: rfc4733 }
+  - a.hangup
+---
+name: FreeSWITCH DTMF
+phones:
+  a: { profile: lab-fs-udp, account: lab-1003 }
+  b: { profile: lab-fs-udp, account: lab-1004, auto_answer: true }
+steps:
+  - a.dial: ${b.ext}
+  - both.expect_audio
+  - a.send_dtmf: { digits: "*0#", mode: rfc4733 }
+  - b.expect_dtmf: { digits: "*0#", method: rfc4733 }
+  - wait: 600ms
+  - a.send_dtmf: { digits: "159", mode: inband }
+  - b.expect_dtmf: { digits: "159", method: inband, within: 8s }
+  - a.hangup

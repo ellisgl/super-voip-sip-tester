@@ -1,0 +1,69 @@
+# Super VoIP SIP Tester (svst)
+
+Cross-platform SIP/VoIP test app: a configurable number of softphones, each with its own
+connection profile (UDP/TCP/TLS/WS/WSS; RTP, SDES-SRTP, WebRTC), with automatic two-way
+audio checks. See `PLAN.md` for the design and roadmap.
+
+## Stack
+- Go (module `github.com/EllisGL/super-voip-sip-tester`). SIP: `emiago/sipgo`. Dialogs + media (RTP, SRTP, DTLS, ICE): `emiago/diago`.
+  pion/webrtc is **not** used: diago has its own WebRTC stack on pion/ice + pion/dtls.
+- UI: Wails v3 (services + typed events), frontend Preact + TypeScript built with Bun (`bun install`, `bun run build`; no npm/vite).
+  Bindings in `frontend/bindings` are generated (`make bindings`): don't edit them.
+- Codecs live in `internal/codec` behind one interface: G.711 (zaf/g711), G.722 (gotranspile/g722),
+  G.729A (hunydev/g729, pure Go), Opus (libopus via cgo, `gopkg.in/hraban/opus.v2`; build tag `noopus` or
+  CGO_ENABLED=0 disables it).
+- License: BSD-3-Clause (`LICENSE`, © EllisGL). Never add GPL dependencies (bcg729 is ruled out).
+  After changing dependencies, run `scripts/gen-notices.sh` to regenerate `THIRD_PARTY_NOTICES`.
+- Don't add pion/webrtc v4 or bump pion/ice past what diago requires: it breaks the build.
+
+## Layout
+- `cmd/svst/`: the Wails app; `service.go` is the UI API (thin wrapper over `internal/app.Manager`).
+- `cmd/svst-cli/`: headless scenario runner (`run`, `check`, `actions`), JUnit/HTML reports. Works on a temp copy of the config.
+- `cmd/svst-probe/`: Phase 0 probe (register + call matrix against the lab). Exploratory, not the app.
+- `internal/app`: Manager (config store + phones, emits `phone:state` / `config` events).
+- `internal/phone`: one SIP phone (registration, lines, calls, media, beacon audio check, DTMF, RTCP, timing).
+- `internal/app/verdict.go`: cross-phone Tx verdicts ("heard by Phone N") and peers, added to states before they're emitted.
+- `internal/config`: TOML store + keychain secrets + lab presets. Passwords never go in TOML.
+- `internal/sipdns`: RFC 3263 NAPTR/SRV/A lookups (miekg/dns), with `dnstest` for an in-process DNS server in tests. `internal/phone/route.go` turns it into direct/dns/proxy routing.
+- `internal/scenario`: YAML scenario parser (`scenario.go`, action specs), engine (`run.go`, talks to a `Host`), reports. `internal/app/scenario.go` is the Host on the Manager (inline phones, cleanup). Format: `scenarios/README.md`.
+- `scenarios/`: lab example scenarios, embedded in the app (`scenarios.FS`).
+- `internal/codec`, `internal/tone`: reusable codec, ID beacon and DTMF tone code (unit tested).
+- `internal/audio`: real audio (WAV I/O, resampler, sources, recorder; malgo devices in `device.go`, cgo, with a no-cgo/`noaudio` stub). Per-phone settings are `config.Audio` (`[phones.audio]`); `internal/phone/lineaudio.go` opens them per call.
+- `internal/quality`: E-model MOS. `internal/siplog`: per-phone SIP log (routes sipgo's global tracer), pcap/text export.
+- `frontend/`: `src/` (main, phone card, gear panel), `bindings/` (generated), `dist/` (build output, embedded).
+- `lab/`: Docker Compose Asterisk + FreeSWITCH test lab and reference clients. See `lab/README.md`.
+- `build/`: icons (`appicon.svg`, rendered by `make icons`), nfpm config, macOS Info.plist/entitlements, NSIS installer. `scripts/package-*.sh` use them.
+- Docs: `README.md`, `docs/user-guide.md` (screenshots from `make docs-shots`), `CONTRIBUTING.md`; project page in `site/` (`pages.yml`).
+
+## Commands
+- `make` (cgo: needs `libgtk-4-dev libwebkitgtk-6.0-dev`) or `make PUREGO=1` (no cgo, no Opus): builds `bin/svst`
+- `make test` (Go tests, vet, gofmt, tsc, `bun test`, scenario validation; add `PUREGO=1` without the GTK headers), `make lab-test` (engine + manager + example scenarios against the lab, `-race`)
+- `make cli` → `bin/svst-cli`; `make scenarios` runs `scenarios/` against the lab, reports in `bin/reports/`
+- CI: `.github/workflows/ci.yml` (3-OS build + lab job), `release.yml` (tags `v*`, draft release)
+- `make notices`: regenerate `THIRD_PARTY_NOTICES` (also update `third_party/preact.txt` when Preact changes)
+- `make -C lab up` / `make -C lab down`: start/stop the PBXs (host networking, `LAB_BIND_IP`, default 127.0.0.1)
+- `make -C lab probe ARGS="-pbx asterisk -filter webrtc -v"`: our stack against the lab
+- `make -C lab test`: every lab check (reference clients + probe)
+- `make package-linux` / `package-macos` / `package-windows`: installers in `bin/dist/` (each on its own OS; `release.yml` on tags `v*`)
+- `make docs-shots`: UI test, then copy the README screenshots to `docs/screenshots/`
+
+## Gotchas (found in Phases 0–2, details in PLAN.md §8)
+- Asterisk matches endpoints by From user, FreeSWITCH by auth user.
+- FreeSWITCH: legacy `RTP/SAVPF` in WebRTC SDP; Contact on WS calls points at its UDP port; stock mod_g729 can't transcode (the lab uses mod_bcg729, which can).
+- sipgo has no dial timeout: always use our own deadlines.
+- When you run the probe in the background, kill the built binary, not only `go run`.
+- diago's WebRTC DTMF uses payload type 101 regardless of negotiation: use our own reader/writer (`internal/phone/media.go`).
+- diago answers INFO with 406: our `infoMiddleware` must see it first. Stock FreeSWITCH ignores INFO DTMF; Asterisk turns it into RFC 4733.
+- sipgo's tracer is process-global: only `siplog.Install()` sets it; register each phone with the Router.
+- WebRTC hold (re-INVITE) is broken in diago: Hold returns `ErrHoldWebRTC`.
+- Stop a phone's registration loop before unregistering (diago's RegisterTransaction isn't concurrency-safe).
+- IPv6: sipgo doesn't bracket hosts in `Destination`; always build URI hosts with `uriHost()`.
+- Early media: don't call diago's `DialogClientSession.WaitAnswer` on a running media session (race); wait on the embedded sipgo dialog.
+- diago has no UPDATE and no headers on its 200: `requestMiddleware` (`internal/phone/calls.go`) answers UPDATE and counts session refreshes.
+- diago's `OnRefer` closes the dialog when the callback returns: keep the callback blocked for the call.
+- diago/pion drop TURN credentials: only unauthenticated TURN works.
+- FreeSWITCH lab can't answer IPv6 calls (registration works); test IPv6 calls on Asterisk.
+- FreeSWITCH loses bridged audio after a second sample-rate-changing re-INVITE: switch between 8 kHz codecs there.
+- Audio checks must require `Audio.Status == "tone"`: `HearIndex` keeps the last beacon decoded.
+- Real audio: tests must not need a sound card; use `SVST_AUDIO_BACKEND=null` (miniaudio's null backend). A non-beacon source makes Tx "off".
+- Builds use the `nolibopusfile` tag (Makefile `GOTAGS`): only libopus is linked.

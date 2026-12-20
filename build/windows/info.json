@@ -1,0 +1,17 @@
+{
+	"fixed": {
+		"file_version": "@VERSION@",
+		"product_version": "@VERSION@"
+	},
+	"info": {
+		"0409": {
+			"FileVersion": "@VERSION@",
+			"ProductVersion": "@VERSION@",
+			"CompanyName": "EllisGL",
+			"FileDescription": "Super VoIP SIP Tester",
+			"LegalCopyright": "© EllisGL. BSD-3-Clause.",
+			"ProductName": "Super VoIP SIP Tester",
+			"Comments": "Multi-phone SIP/VoIP test tool"
+		}
+	}
+}

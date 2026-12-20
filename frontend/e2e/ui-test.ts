@@ -1,0 +1,271 @@
+// End-to-end UI test: drives the real app (built with `-tags server`, so Wails serves it
+// over HTTP) in headless Chromium against the lab. Clicks through the phone cards, the
+// gear panel and the scenario runner, and saves screenshots for a layout review.
+//
+//   make ui-test        (starts bin/svst-server, runs this in the lab's Playwright image)
+//
+// Env: SVST_URL (default http://localhost:34115), SHOTS (screenshot folder, default ./shots).
+import { chromium, type Page } from "playwright";
+
+const URL = process.env.SVST_URL ?? "http://localhost:34115";
+const SHOTS = process.env.SHOTS ?? "shots";
+const T = 20_000;
+
+let step = 0;
+const results: string[] = [];
+async function check(name: string, fn: () => Promise<void>) {
+  step++;
+  const t0 = Date.now();
+  try {
+    await fn();
+    results.push(`ok   ${step}. ${name} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+    console.log(results.at(-1));
+  } catch (e) {
+    console.log(`FAIL ${step}. ${name}: ${(e as Error).message.split("\n")[0]}`);
+    for (const t of await page.locator(".toast").allTextContents()) console.log(`     toast: ${t}`);
+    await page.screenshot({ path: `${SHOTS}/FAIL-${step}.png`, fullPage: true }).catch(() => {});
+    throw e;
+  }
+}
+const shot = (name: string) => page.screenshot({ path: `${SHOTS}/${name}.png` });
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+const page: Page = await ctx.newPage();
+const consoleErrors: string[] = [];
+page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
+page.on("pageerror", (e) => consoleErrors.push(String(e)));
+
+const card = (name: string) => page.locator("section.card", { has: page.locator("strong", { hasText: new RegExp(`^${name}$`) }) });
+const modalOK = async (value?: string) => {
+  const m = page.locator("form.modal");
+  await m.waitFor();
+  if (value !== undefined) await m.locator("input").fill(value);
+  await m.locator("button[type=submit]").click();
+  await m.waitFor({ state: "detached" });
+};
+const toast = page.locator(".toast.error");
+// Click a run button and wait for that run to start and finish.
+async function runAndWait(panel: ReturnType<Page["locator"]>, button: string | RegExp) {
+  await panel.getByRole("button", { name: button }).click();
+  await panel.getByRole("button", { name: "■ Stop" }).waitFor({ timeout: T });
+  await panel.locator(".scen-results strong", { hasText: "Last run" }).waitFor({ timeout: 90_000 });
+}
+
+try {
+  await check("app loads; both phones register", async () => {
+    await page.goto(URL);
+    await card("Phone 1").locator(".badge.ok").waitFor({ timeout: T });
+    await card("Phone 2").locator(".badge.ok").waitFor({ timeout: T });
+    await shot("01-main");
+  });
+
+  await check("call with the quick-dial button; Rx/Tx verdicts on both cards", async () => {
+    await card("Phone 1").getByRole("button", { name: "Phone 2" }).click();
+    await card("Phone 1").locator(".lcd-audio.ok", { hasText: "Rx: hearing Phone 2" }).waitFor({ timeout: T });
+    await card("Phone 1").locator(".lcd-audio.ok", { hasText: "Tx: heard by Phone 2" }).waitFor({ timeout: T });
+    await card("Phone 2").locator(".lcd-audio.ok", { hasText: "Rx: hearing Phone 1" }).waitFor({ timeout: T });
+    await card("Phone 2").locator(".lcd-audio.ok", { hasText: "Tx: heard by Phone 1" }).waitFor({ timeout: T });
+    await shot("01b-call");
+  });
+
+  await check("diagnostics panel: re-INVITE to PCMU from the codec picker", async () => {
+    const c = card("Phone 1");
+    await c.getByTitle("Diagnostics").click();
+    await c.locator(".diag").waitFor();
+    await c.locator(".diag select[title='Codec to switch to']").selectOption("pcmu");
+    await c.getByRole("button", { name: "Re-INVITE" }).click();
+    await c.locator(".lcd-small", { hasText: /^PCMU/ }).waitFor({ timeout: T });
+    await c.locator(".lcd-audio.ok", { hasText: "Rx: hearing Phone 2" }).waitFor({ timeout: T });
+    await shot("02-call-diagnostics");
+    await c.getByTitle("Diagnostics").click();
+  });
+
+  await check("hold and resume", async () => {
+    const c = card("Phone 1");
+    await c.getByRole("button", { name: "Hold" }).click();
+    await c.locator(".lcd-text", { hasText: "On hold" }).waitFor({ timeout: T });
+    await c.getByRole("button", { name: "Resume" }).click();
+    await c.locator(".lcd-text:not(:has-text('On hold'))").waitFor({ timeout: T });
+  });
+
+  await check("blind transfer through the Transfer… prompt (to the echo test)", async () => {
+    const c = card("Phone 1");
+    await c.getByRole("button", { name: "Transfer…" }).click();
+    await modalOK("9196");
+    await c.locator(".lcd-small", { hasText: "Last call:" }).waitFor({ timeout: T });
+    // Phone 2 is now in a call with the echo test, hearing its own beacon.
+    await card("Phone 2").locator(".lcd-audio", { hasText: "own beacon" }).waitFor({ timeout: T });
+    await card("Phone 2").getByRole("button", { name: "Hang up" }).click();
+    await card("Phone 2").locator(".lcd-text", { hasText: "Ready" }).waitFor({ timeout: T });
+  });
+
+  await check("early media switch on the card; ringback shows EARLY", async () => {
+    const p2 = card("Phone 2");
+    await p2.getByLabel("Early").check();
+    await card("Phone 1").getByRole("button", { name: "Phone 2" }).click();
+    await card("Phone 1").locator(".mos", { hasText: "EARLY" }).waitFor({ timeout: T });
+    await shot("03-early-media");
+    await card("Phone 1").locator(".lcd-audio.ok", { hasText: "Tx: heard by Phone 2" }).waitFor({ timeout: T });
+    await card("Phone 1").getByRole("button", { name: "Hang up" }).click();
+    await p2.getByLabel("Early").uncheck();
+    await card("Phone 1").locator(".lcd-text", { hasText: "Ready" }).waitFor({ timeout: T });
+  });
+
+  await check("gear panel: DNS, proxy, TLS and ICE fields follow the choices", async () => {
+    await card("Phone 1").getByTitle("Settings").click();
+    const d = page.locator("aside.drawer");
+    await d.waitFor();
+    await d.locator("label", { hasText: "Find the server by" }).locator("select").selectOption("naptr");
+    await d.locator("label", { hasText: "SIP domain" }).waitFor();
+    if (await d.locator("label.narrow", { hasText: "Port" }).count()) throw new Error("port field shown with a DNS lookup");
+    await d.locator("label", { hasText: "Transport" }).locator("select").selectOption("tls");
+    await d.locator("label", { hasText: "Client certificate" }).waitFor();
+    await d.locator("label", { hasText: "Certificate name (SNI)" }).waitFor();
+    await d.locator("label", { hasText: "Media" }).locator("select").selectOption("webrtc");
+    await d.locator("label", { hasText: "STUN / TURN servers" }).waitFor();
+    await d.locator("summary", { hasText: "Advanced" }).click();
+    await d.locator("label", { hasText: "Outbound proxy" }).waitFor();
+    await d.locator("label", { hasText: "Session timer" }).waitFor();
+    await shot("04-gear");
+    await d.getByRole("button", { name: "Cancel" }).click();
+    await d.waitFor({ state: "detached" });
+  });
+
+  await check("gear audio: send silence and record; the card shows the recording", async () => {
+    const p2 = card("Phone 2");
+    await p2.getByTitle("Settings").click();
+    const d = page.locator("aside.drawer");
+    await d.waitFor();
+    const send = d.locator("fieldset.audio-fields label", { hasText: "Send" }).locator("select");
+    await send.selectOption("wav");
+    await d.locator(".audio-fields input[placeholder='/path/to/audio.wav']").waitFor();
+    await send.selectOption("silence");
+    await d.locator(".audio-fields .hint", { hasText: "Tx shows" }).waitFor();
+    await d.getByLabel("Record calls").check();
+    await d.locator(".audio-fields label", { hasText: "Recordings folder" }).waitFor();
+    await shot("04b-gear-audio");
+    await d.getByRole("button", { name: "Apply" }).click();
+    await d.waitFor({ state: "detached" });
+
+    await card("Phone 1").getByRole("button", { name: "Phone 2" }).click();
+    await p2.locator(".lcd-audio", { hasText: "Tx: sending silence (not checked)" }).waitFor({ timeout: T });
+    await p2.locator(".lcd-small", { hasText: "● Recording" }).waitFor({ timeout: T });
+    await card("Phone 1").locator(".lcd-audio.bad", { hasText: "Rx: no audio" }).waitFor({ timeout: T });
+    await card("Phone 1").getByRole("button", { name: "Hang up" }).click();
+    await p2.locator(".lcd-small", { hasText: /Recorded .*\.wav/ }).waitFor({ timeout: T });
+
+    // Back to the test tone, no recording.
+    await p2.getByTitle("Settings").click();
+    await d.waitFor();
+    await send.selectOption("");
+    await d.getByLabel("Record calls").uncheck();
+    await d.getByRole("button", { name: "Apply" }).click();
+    await d.waitFor({ state: "detached" });
+  });
+
+  const panel = page.locator("aside.scen");
+  await check("scenario panel opens with the lab examples", async () => {
+    await page.getByRole("button", { name: "▶ Scenarios" }).click();
+    await panel.waitFor();
+    await panel.locator(".scen-help summary", { hasText: "✓" }).waitFor();
+    await panel.locator(".log-tools select option", { hasText: "lab-registration.yaml" }).waitFor({ state: "attached" });
+    const opts = await panel.locator(".log-tools select option").allTextContents();
+    for (const f of ["lab-calls.yaml", "lab-dtmf.yaml", "lab-features.yaml", "lab-registration.yaml"])
+      if (!opts.includes(f)) throw new Error(`missing example ${f}: ${opts}`);
+    await shot("05-scenarios-new");
+  });
+
+  await check("live validation; clicking an error selects its line", async () => {
+    await panel.locator(".log-tools select").selectOption("lab-dtmf.yaml");
+    const ed = panel.locator("textarea.code");
+    await panel.locator(".scen-list label", { hasText: "FreeSWITCH DTMF" }).waitFor();
+    const text = await ed.inputValue();
+    await ed.fill(text + "  - a.fly\n");
+    const err = panel.locator(".scen-errors .link", { hasText: 'unknown action "fly"' });
+    await err.waitFor();
+    await panel.locator("span.muted", { hasText: "edited" }).waitFor();
+    if (!(await panel.getByRole("button", { name: /Run all/ }).isDisabled())) throw new Error("Run all enabled with errors");
+    await shot("06-scenarios-error");
+    await err.click();
+    const sel = await ed.evaluate((t: HTMLTextAreaElement) => t.value.slice(t.selectionStart, t.selectionEnd));
+    if (sel.trim() !== "- a.fly") throw new Error(`selected ${JSON.stringify(sel)}`);
+    await ed.fill(text);
+    await panel.locator(".scen-help summary", { hasText: "✓ 2 scenarios" }).waitFor();
+  });
+
+  await check("run all of lab-dtmf.yaml: inline phones appear, then go", async () => {
+    const sawInline = page.locator("section.card").nth(2).waitFor({ timeout: T }); // inline phones added
+    await runAndWait(panel, "▶ Run all (2)");
+    await sawInline;
+    const pills = await panel.locator(".scen-rhead .pill").allTextContents();
+    if (pills.join() !== "pass,pass") throw new Error(`results ${pills}`);
+    await panel.locator(".scen-results .ok", { hasText: "2 passed" }).waitFor();
+    if (!(await panel.getByRole("button", { name: "Export HTML" }).isEnabled())) throw new Error("export disabled");
+    await page.waitForFunction(() => document.querySelectorAll("section.card").length === 2, null, { timeout: T });
+  });
+
+  await check("expand a passed result: steps and run log", async () => {
+    await panel.locator(".scen-rhead", { hasText: "Asterisk DTMF" }).click();
+    await panel.locator(".scen-step.pass code", { hasText: "b.expect_dtmf" }).first().waitFor();
+    await panel.locator(".scen-steps details summary", { hasText: "Run log" }).click();
+    await panel.locator(".scen-steps pre", { hasText: "phone a = A" }).waitFor();
+    await shot("07-scenarios-results");
+  });
+
+  await check("run selected (Early media) and stop a run", async () => {
+    await panel.locator(".log-tools select").selectOption("lab-features.yaml");
+    await panel.locator(".scen-list label", { hasText: "Early media" }).locator("input").check();
+    await runAndWait(panel, "Run selected (1)");
+    if ((await panel.locator(".scen-rhead .pill").allTextContents()).join() !== "pass") throw new Error("early media scenario failed");
+    await panel.getByRole("button", { name: /Run all/ }).click();
+    await panel.locator(".scen-step.pass").first().waitFor({ timeout: T });
+    await panel.getByRole("button", { name: "■ Stop" }).click();
+    await panel.locator(".scen-results strong", { hasText: "Last run" }).waitFor({ timeout: 30_000 });
+    const first = await panel.locator(".scen-rhead .pill").first().textContent();
+    if (first !== "fail") throw new Error(`stopped scenario shows ${first}`);
+    await page.waitForFunction(() => document.querySelectorAll("section.card").length === 2, null, { timeout: T });
+  });
+
+  await check("New file template runs on Phone 1 and Phone 2; save, run, delete", async () => {
+    await panel.getByRole("button", { name: "New" }).click();
+    await page.waitForTimeout(200);
+    if (await page.locator("form.modal").count()) await modalOK(); // discard edits, if asked
+    await panel.locator(".scen-help summary", { hasText: "✓ 1 scenario" }).waitFor();
+    await panel.getByRole("button", { name: "Save as…" }).click();
+    await modalOK("ui-test");
+    await panel.locator(".log-tools select optgroup[label='My files'] option", { hasText: "ui-test.yaml" }).waitFor({ state: "attached" });
+    await runAndWait(panel, /Run all/);
+    const pill = await panel.locator(".scen-rhead .pill").first().textContent();
+    if (pill !== "pass") {
+      throw new Error(`template scenario: ${pill}: ${await panel.locator(".scen-steps .bad").first().textContent()}`);
+    }
+    // auto-answer on Phone 2 is back on after the run
+    await page.getByRole("button", { name: "✕" }).first().click();
+    if (!(await card("Phone 2").getByLabel("Auto-answer").isChecked())) throw new Error("Phone 2 auto-answer not restored");
+    await page.getByRole("button", { name: "▶ Scenarios" }).click();
+    await panel.getByRole("button", { name: "Delete" }).click();
+    await modalOK();
+    await page.waitForFunction(() => !document.querySelector("optgroup[label='My files']"), null, { timeout: T });
+  });
+
+  await check("narrow window layout", async () => {
+    await page.setViewportSize({ width: 760, height: 900 });
+    await page.waitForTimeout(300);
+    await shot("08-scenarios-narrow");
+    await page.getByTitle("Close").first().click();
+    await shot("09-main-narrow");
+  });
+
+  await check("no browser errors and no error toasts", async () => {
+    const real = consoleErrors.filter((e) => !/favicon/.test(e));
+    if (real.length) throw new Error(real.join(" | "));
+    if (await toast.count()) throw new Error(`toast: ${await toast.first().textContent()}`);
+  });
+  console.log(`\nUI test passed (${results.length} checks)`);
+} catch {
+  console.log(`\nUI test FAILED${consoleErrors.length ? `; browser errors: ${consoleErrors.join(" | ")}` : ""}`);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

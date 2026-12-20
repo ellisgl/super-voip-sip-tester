@@ -1,0 +1,155 @@
+# Build and test on Linux, macOS and Windows; integration tests against the Docker lab.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WAILS_VERSION: v3.1.0
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Linux packages (GTK 4, WebKitGTK 6, Opus)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev libopus-dev libopusfile-dev pkg-config
+
+      - name: macOS packages (Opus)
+        if: runner.os == 'macOS'
+        run: brew install opus opusfile pkg-config
+
+      # Windows: MinGW gcc + Opus from MSYS2 for cgo; Go and Bun stay the ones set up above.
+      - name: Windows toolchain (MSYS2 MinGW, Opus)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: >-
+            make
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-opus
+            mingw-w64-ucrt-x86_64-opusfile
+
+      - name: Install wails3
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}
+
+      - name: Test
+        if: runner.os != 'Windows'
+        run: make test
+
+      - name: Build
+        if: runner.os != 'Windows'
+        run: make all VERSION=${GITHUB_SHA::12}
+
+      - name: Test and build (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          export PATH="$(cygpath -u "$(go env GOPATH)")/bin:$PATH"
+          make test
+          make all VERSION=${GITHUB_SHA::12} OUT=bin/svst.exe CLI=bin/svst-cli.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: svst-${{ runner.os }}
+          path: bin/
+          if-no-files-found: error
+
+  # Integration: the lab PBXs (host networking), the Go lab tests and the example scenarios.
+  lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Packages (Opus)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libopus-dev libopusfile-dev pkg-config
+
+      - name: Install wails3
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}
+
+      # Asterisk is built from source: cache the image layers between runs.
+      - uses: docker/setup-buildx-action@v3
+      - name: Build lab images (cached)
+        uses: docker/bake-action@v6
+        with:
+          source: .
+          workdir: lab
+          files: compose.yaml
+          targets: asterisk,freeswitch,webrtc
+          load: true
+          set: |
+            *.cache-from=type=gha,scope=svst-lab
+            *.cache-to=type=gha,scope=svst-lab,mode=max
+
+      - name: Start the lab
+        run: make -C lab up UP_BUILD=
+
+      - name: Lab tests (engine + manager + example scenarios)
+        run: make lab-test
+
+      - name: Scenarios with svst-cli
+        run: make scenarios
+
+      # The real UI in Wails server mode, clicked through by headless Chromium.
+      - name: UI test
+        run: make ui-test
+
+      - name: Report summary
+        if: always()
+        run: |
+          if [ -f bin/reports/junit.xml ]; then
+            python3 scripts/junit-summary.py bin/reports/junit.xml >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Lab logs
+        if: failure()
+        run: docker compose -f lab/compose.yaml logs --tail=300
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scenario-reports
+          path: |
+            bin/reports/
+            bin/ui-shots/
+          if-no-files-found: ignore

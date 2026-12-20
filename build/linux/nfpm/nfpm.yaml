@@ -1,0 +1,58 @@
+# nfpm config for .deb, .rpm and Arch packages (wails3 tool package; scripts/package-linux.sh).
+# ${PKG_VERSION} and ${GOARCH} come from the environment.
+name: svst
+arch: ${GOARCH}
+platform: linux
+version: ${PKG_VERSION}
+release: "1"
+section: net
+priority: optional
+maintainer: EllisGL <noreply@users.noreply.github.com>
+vendor: EllisGL
+homepage: https://github.com/EllisGL/super-voip-sip-tester
+license: BSD-3-Clause
+description: |
+  Super VoIP SIP Tester: a configurable number of softphones, each with its own
+  connection profile (UDP/TCP/TLS/WS/WSS; RTP, SDES-SRTP, WebRTC), with automatic
+  two-way audio checks, DTMF, transfers, SIP logs and a YAML scenario runner (svst-cli).
+
+contents:
+  - src: ./bin/svst
+    dst: /usr/bin/svst
+  - src: ./bin/svst-cli
+    dst: /usr/bin/svst-cli
+  - src: ./build/linux/svst.png
+    dst: /usr/share/icons/hicolor/512x512/apps/svst.png
+  - src: ./build/appicon.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/svst.svg
+  - src: ./build/linux/svst.desktop
+    dst: /usr/share/applications/svst.desktop
+  - src: ./LICENSE
+    dst: /usr/share/doc/svst/copyright
+  - src: ./THIRD_PARTY_NOTICES
+    dst: /usr/share/doc/svst/THIRD_PARTY_NOTICES
+  - src: ./scenarios/*.yaml
+    dst: /usr/share/svst/scenarios/
+  - src: ./scenarios/README.md
+    dst: /usr/share/svst/scenarios/README.md
+
+# GTK 4 + WebKitGTK 6.0 (Ubuntu 24.04+, Debian 13+), Opus. Audio devices are opened at
+# run time (ALSA / PulseAudio / PipeWire), so they are not hard dependencies.
+depends:
+  - libgtk-4-1
+  - libwebkitgtk-6.0-4
+  - libopus0
+recommends:
+  - gnome-keyring | kwalletmanager
+  - libasound2t64 | libasound2
+
+overrides:
+  rpm:
+    depends: [gtk4, webkitgtk6.0, opus]
+    recommends: [alsa-lib]
+  archlinux:
+    depends: [gtk4, webkitgtk-6.0, opus]
+
+scripts:
+  postinstall: ./build/linux/nfpm/postinstall.sh
+  postremove: ./build/linux/nfpm/postinstall.sh

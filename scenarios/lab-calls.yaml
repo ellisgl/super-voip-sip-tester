@@ -1,0 +1,79 @@
+# Basic calls through the lab PBXs: every transport and media type, both PBXs.
+# Phones are inline (lab presets), so this runs on a fresh config: svst-cli run scenarios/
+name: Asterisk UDP call
+description: Ring, answer, two-way beacon, call quality, hang up.
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-ast-udp, account: lab-1002 }
+steps:
+  - a.dial: ${b.ext}
+  - a.expect_ringback
+  - b.expect_ringing
+  - b.answer
+  - both.expect_connected
+  - both.expect_audio: { from: peer }
+  - a.expect_mos: { min: 4.0, direction: both, within: 15s }
+  - a.hangup
+  - b.expect_idle: { last: hung up }
+---
+name: Asterisk TLS + SRTP call
+phones:
+  a: { profile: lab-ast-tls, account: lab-2001 }
+  b: { profile: lab-ast-tls, account: lab-2002, auto_answer: true }
+steps:
+  - a.dial: ${b.ext}
+  - both.expect_connected
+  - both.expect_audio
+  - a.hangup
+  - all.expect_idle
+---
+name: Asterisk WebRTC (WSS) to UDP
+phones:
+  a: { profile: lab-ast-wss, account: lab-3001 }
+  b: { profile: lab-ast-udp, account: lab-1003, auto_answer: true }
+steps:
+  - a.dial: ${b.ext}
+  - both.expect_connected: { within: 10s }
+  - both.expect_audio: { within: 8s }
+  - b.hangup
+  - all.expect_idle
+---
+name: Asterisk IPv6 call
+phones:
+  a: { profile: lab-ast-udp6, account: lab-1004 }
+  b: { profile: lab-ast-udp6, account: lab-1005, auto_answer: true }
+steps:
+  - a.dial: ${b.ext}
+  - both.expect_audio
+  - a.hangup
+---
+name: FreeSWITCH UDP to TCP call
+phones:
+  a: { profile: lab-fs-udp, account: lab-1004 }
+  b: { profile: lab-fs-tcp, account: lab-1005 }
+steps:
+  - a.dial: ${b.ext}
+  - b.expect_ringing
+  - b.answer
+  - both.expect_audio
+  - b.hangup
+  - a.expect_idle
+---
+name: FreeSWITCH TLS + SRTP call
+phones:
+  a: { profile: lab-fs-tls, account: lab-2003 }
+  b: { profile: lab-fs-tls, account: lab-2004, auto_answer: true }
+steps:
+  - a.dial: ${b.ext}
+  - both.expect_audio
+  - a.hangup
+---
+name: FreeSWITCH WebRTC (WSS) call
+phones:
+  a: { profile: lab-fs-wss, account: lab-3002 }
+  b: { profile: lab-fs-wss, account: lab-3003, auto_answer: true }
+steps:
+  - a.dial: ${b.ext}
+  - both.expect_connected: { within: 10s }
+  - both.expect_audio: { within: 8s }
+  - a.hangup

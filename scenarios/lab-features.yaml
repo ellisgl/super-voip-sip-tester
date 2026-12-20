@@ -1,0 +1,91 @@
+# Call features: hold, re-INVITE, early media, blind and attended transfer.
+name: Hold and resume
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-ast-udp, account: lab-1002, auto_answer: true }
+steps:
+  - a.dial: ${b.ext}
+  - both.expect_audio
+  - a.hold
+  - a.expect_held
+  - wait: 1s
+  - a.unhold
+  - a.expect_connected
+  - both.expect_audio
+  - a.hangup
+---
+name: Re-INVITE codec change (Asterisk)
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-ast-udp, account: lab-1002, auto_answer: true }
+steps:
+  - a.dial: ${b.ext}
+  - both.expect_audio
+  - a.reinvite: pcmu
+  - a.expect_codec: pcmu
+  - both.expect_audio
+  - a.reinvite: g722
+  - a.expect_codec: g722
+  - both.expect_audio
+  - a.hangup
+---
+# FreeSWITCH loses the bridged leg's audio when a second re-INVITE changes the sample
+# rate (e.g. PCMU then G.722), so it switches between 8 kHz codecs. See lab/README.md.
+name: Re-INVITE codec change (FreeSWITCH)
+phones:
+  a: { profile: lab-fs-udp, account: lab-1001 }
+  b: { profile: lab-fs-udp, account: lab-1002, auto_answer: true }
+steps:
+  - a.dial: ${b.ext}
+  - both.expect_audio
+  - a.reinvite: pcmu
+  - a.expect_codec: pcmu
+  - both.expect_audio
+  - a.reinvite: pcma
+  - a.expect_codec: pcma
+  - both.expect_audio
+  - a.hangup
+---
+name: Early media
+description: B answers with 183 and its beacon, then 200 after 3 s.
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-ast-udp, account: lab-1002, auto_answer: true, early_media: true }
+steps:
+  - a.dial: ${b.ext}
+  - a.expect_early_media: { from: b, within: 3s }
+  - a.expect_connected: { within: 6s }
+  - both.expect_audio
+  - a.hangup
+---
+name: Blind transfer
+description: A calls B, then transfers B to C.
+phones:
+  a: { profile: lab-ast-udp, account: lab-1001 }
+  b: { profile: lab-ast-udp, account: lab-1002, auto_answer: true }
+  c: { profile: lab-ast-udp, account: lab-1003, auto_answer: true }
+steps:
+  - a.dial: ${b.ext}
+  - a,b.expect_audio
+  - a.transfer: ${c.ext}
+  - a.expect_idle: { within: 10s }
+  - c.expect_audio: { from: b, within: 10s }
+  - c.hangup
+---
+name: Attended transfer
+description: A talks to B, holds, calls C, then joins B and C.
+phones:
+  a: { profile: lab-fs-udp, account: lab-1001 }
+  b: { profile: lab-fs-udp, account: lab-1002, auto_answer: true }
+  c: { profile: lab-fs-udp, account: lab-1003, auto_answer: true }
+steps:
+  - a.dial: ${b.ext}
+  - a.expect_audio: { from: b }
+  - a.hold
+  - a.dial: { to: "${c.ext}", line: 2 }
+  - a.expect_audio: { from: c }
+  - a.attended_transfer: { line: 1, with: 2 }
+  - a.expect_idle: { line: 1, within: 10s }
+  - a.expect_idle: { line: 2, within: 10s }
+  - c.expect_audio: { from: b, within: 10s }
+  - c.hangup

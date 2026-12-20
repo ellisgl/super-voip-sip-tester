@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleName</key><string>Super VoIP SIP Tester</string>
+    <key>CFBundleDisplayName</key><string>Super VoIP SIP Tester</string>
+    <key>CFBundleExecutable</key><string>svst</string>
+    <key>CFBundleIdentifier</key><string>io.github.ellisgl.svst</string>
+    <key>CFBundleVersion</key><string>@VERSION@</string>
+    <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+    <key>CFBundleIconFile</key><string>icons</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+    <key>LSMinimumSystemVersion</key><string>11.0</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSHumanReadableCopyright</key><string>© EllisGL. BSD-3-Clause.</string>
+    <key>NSMicrophoneUsageDescription</key><string>A phone can send your microphone in calls when you choose Microphone as its audio source.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>The phones talk SIP and RTP to servers on your network.</string>
+</dict>
+</plist>

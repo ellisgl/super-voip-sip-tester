@@ -1,0 +1,79 @@
+# svst test lab: Asterisk + FreeSWITCH with every SIP transport enabled.
+# Usage: make -C lab up   (see lab/README.md)
+name: svst-lab
+
+services:
+  asterisk:
+    build:
+      context: ./asterisk
+      args:
+        ASTERISK_VERSION: ${ASTERISK_VERSION:-24-current}
+        WITH_G729: ${WITH_G729:-1}
+    image: svst-lab/asterisk:${ASTERISK_VERSION:-24-current}
+    container_name: svst-asterisk
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      LAB_BIND_IP: ${LAB_BIND_IP:-127.0.0.1}
+      LAB_BIND_IP6: ${LAB_BIND_IP6:-::1}
+    volumes:
+      - ./asterisk/etc:/lab/etc:ro
+      - ./certs:/lab/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "asterisk -rx 'pjsip show transports' | grep -q transport-wss"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  freeswitch:
+    build:
+      context: ./freeswitch
+      args:
+        FREESWITCH_IMAGE: ${FREESWITCH_IMAGE:-ghcr.io/patrickbaus/freeswitch-docker:1.11.5}
+    image: svst-lab/freeswitch:1.11.5-bcg729
+    container_name: svst-freeswitch
+    network_mode: host
+    restart: unless-stopped
+    cap_add:
+      - SYS_NICE
+    # -nonat: no UPnP/NAT-PMP probing; -certs: TLS/WSS/DTLS certificates from lab/certs/freeswitch
+    command: ["/usr/bin/freeswitch", "-nonat", "-certs", "/lab/tls"]
+    environment:
+      LAB_BIND_IP: ${LAB_BIND_IP:-127.0.0.1}
+      LAB_BIND_IP6: ${LAB_BIND_IP6:-::1}
+    volumes:
+      - ./freeswitch/conf:/etc/freeswitch:ro
+      - ./certs/freeswitch:/lab/tls:ro
+    healthcheck:
+      test: ["CMD-SHELL", "fs_cli -x 'sofia status' | grep -q 'RUNNING (0) (TLS)'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # ---- Test clients (profile "clients": not started by `up`; run via make calltest / webrtctest) ----
+  baresip:
+    profiles: [clients]
+    build:
+      context: ./baresip
+      args:
+        RE_VERSION: ${BARESIP_VERSION:-v4.14.0}
+        BARESIP_VERSION: ${BARESIP_VERSION:-v4.14.0}
+    image: svst-lab/baresip:${BARESIP_VERSION:-v4.14.0}
+    network_mode: host
+    environment:
+      LAB_BIND_IP: ${LAB_BIND_IP:-127.0.0.1}
+      LAB_BIND_IP6: ${LAB_BIND_IP6:-::1}
+    volumes:
+      - ./certs:/lab/certs:ro
+
+  webrtc:
+    profiles: [clients]
+    build: ./webrtc
+    image: svst-lab/webrtc:pw1.66.1
+    network_mode: host
+    ipc: host  # Chromium needs more shared memory than Docker's default
+    environment:
+      LAB_BIND_IP: ${LAB_BIND_IP:-127.0.0.1}
+      LAB_BIND_IP6: ${LAB_BIND_IP6:-::1}

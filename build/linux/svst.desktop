@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Super VoIP SIP Tester
+GenericName=SIP/VoIP tester
+Comment=Test SIP servers with many softphones and automatic two-way audio checks
+Exec=svst
+Icon=svst
+Terminal=false
+Categories=Network;Telephony;Development;
+Keywords=SIP;VoIP;RTP;SRTP;WebRTC;PBX;Asterisk;FreeSWITCH;
+StartupWMClass=svst

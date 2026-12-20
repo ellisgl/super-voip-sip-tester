@@ -1,0 +1,185 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/EllisGL/super-voip-sip-tester/internal/app"
+	"github.com/EllisGL/super-voip-sip-tester/internal/config"
+	"github.com/EllisGL/super-voip-sip-tester/internal/phone"
+	"github.com/EllisGL/super-voip-sip-tester/internal/siplog"
+)
+
+// PhoneService is the API the UI calls. Every method maps to app.Manager.
+type PhoneService struct {
+	m       *app.Manager
+	emit    app.Emitter
+	log     *slog.Logger
+	cfgDir  string
+	dir     string // the config folder in use
+	initErr error
+	scen    scenarioRunner
+}
+
+// SaveResult is returned by profile/account saves: the saved item's ID and the phones
+// that use it (the UI offers to re-apply them).
+type SaveResult struct {
+	ID       string   `json:"id"`
+	Affected []string `json:"affected"`
+}
+
+func (s *PhoneService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	dir := s.cfgDir
+	if dir == "" {
+		d, err := config.DefaultDir()
+		if err != nil {
+			return err
+		}
+		dir = d
+	}
+	s.dir = dir
+	secrets, err := config.OpenSecrets(dir)
+	if err != nil {
+		return err
+	}
+	store, err := config.Open(dir, secrets)
+	if err != nil {
+		return err
+	}
+	s.m = app.NewManager(store, s.emit, s.log)
+	s.m.Start()
+	return nil
+}
+
+func (s *PhoneService) ServiceShutdown() error {
+	s.StopScenarios()
+	if s.m != nil {
+		s.m.Shutdown()
+	}
+	return nil
+}
+
+func (s *PhoneService) ready() error {
+	if s.m == nil {
+		return fmt.Errorf("not started")
+	}
+	return nil
+}
+
+// ---- views ----
+
+func (s *PhoneService) Config() (app.ConfigView, error) {
+	if err := s.ready(); err != nil {
+		return app.ConfigView{}, err
+	}
+	return s.m.Config(), nil
+}
+
+func (s *PhoneService) Phones() ([]phone.State, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	return append([]phone.State{}, s.m.Phones()...), nil
+}
+
+// ---- workspace ----
+
+func (s *PhoneService) AddPhone() (config.PhoneSlot, error) { return s.m.AddPhone() }
+func (s *PhoneService) RemovePhone(id string) error         { return s.m.RemovePhone(id) }
+func (s *PhoneService) MovePhone(id string, to int) error   { return s.m.MovePhone(id, to) }
+func (s *PhoneService) ConfigurePhone(slot config.PhoneSlot) error {
+	return s.m.ConfigurePhone(slot)
+}
+func (s *PhoneService) Reapply(id string) error           { return s.m.Reapply(id) }
+func (s *PhoneService) Connect(id string) error           { return s.m.Connect(id) }
+func (s *PhoneService) Disconnect(id string) error        { return s.m.Disconnect(id) }
+func (s *PhoneService) ConnectAll()                       { s.m.ConnectAll() }
+func (s *PhoneService) DisconnectAll()                    { s.m.DisconnectAll() }
+func (s *PhoneService) SaveWorkspaceAs(name string) error { return s.m.SaveWorkspaceAs(name) }
+func (s *PhoneService) LoadWorkspace(name string) error   { return s.m.LoadWorkspace(name) }
+
+// ---- profiles / accounts ----
+
+func (s *PhoneService) SaveProfile(p config.Profile) (SaveResult, error) {
+	p, affected, err := s.m.SaveProfile(p)
+	return SaveResult{ID: p.ID, Affected: append([]string{}, affected...)}, err
+}
+func (s *PhoneService) DeleteProfile(id string) error { return s.m.DeleteProfile(id) }
+
+func (s *PhoneService) SaveAccount(a config.Account, password string, setPassword bool) (SaveResult, error) {
+	a, affected, err := s.m.SaveAccount(a, password, setPassword)
+	return SaveResult{ID: a.ID, Affected: append([]string{}, affected...)}, err
+}
+func (s *PhoneService) DeleteAccount(id string) error { return s.m.DeleteAccount(id) }
+
+// ---- calls ----
+
+func (s *PhoneService) Dial(id string, line int, target string) (int, error) {
+	return s.m.Dial(id, line, target)
+}
+func (s *PhoneService) Answer(id string, line int) error        { return s.m.Answer(id, line) }
+func (s *PhoneService) Hangup(id string, line int) error        { return s.m.Hangup(id, line) }
+func (s *PhoneService) Hold(id string, line int, on bool) error { return s.m.Hold(id, line, on) }
+
+// SendDTMF sends digits; how is rfc4733, inband, info, or "" for the profile's mode.
+func (s *PhoneService) SendDTMF(id string, line int, digits, how string) error {
+	return s.m.SendDTMF(id, line, digits, how)
+}
+
+// ---- SIP log ----
+
+// SIPLog returns a phone's messages after seq (0 = all), optionally one Call-ID only.
+func (s *PhoneService) SIPLog(id string, since int64, callID string) ([]siplog.Message, error) {
+	msgs, err := s.m.SIPLog(id, since, callID)
+	return append([]siplog.Message{}, msgs...), err
+}
+
+func (s *PhoneService) ClearSIPLog(id string) error { return s.m.ClearSIPLog(id) }
+
+// ExportSIPLog asks where to save, then writes the selected messages as "pcap" or
+// "txt". It returns the path, or "" when the user cancelled.
+func (s *PhoneService) ExportSIPLog(sel []app.LogSel, format string) (string, error) {
+	var buf bytes.Buffer
+	if err := s.m.WriteSIPLog(&buf, sel, format); err != nil {
+		return "", err
+	}
+	name := "svst-sip-" + time.Now().Format("20060102-150405") + "." + format
+	d := application.Get().Dialog.SaveFile().SetFilename(name).CanCreateDirectories(true)
+	if format == "pcap" {
+		d.AddFilter("Packet capture (*.pcap)", "*.pcap")
+	} else {
+		d.AddFilter("Text (*.txt)", "*.txt")
+	}
+	path, err := d.PromptForSingleSelection()
+	if err != nil || path == "" {
+		return "", err
+	}
+	if !strings.HasSuffix(strings.ToLower(path), "."+format) {
+		path += "." + format
+	}
+	return path, os.WriteFile(path, buf.Bytes(), 0o644)
+}
+func (s *PhoneService) SetAutoAnswer(id string, on bool) error { return s.m.SetAutoAnswer(id, on) }
+func (s *PhoneService) SetEarlyMedia(id string, on bool) error { return s.m.SetEarlyMedia(id, on) }
+
+// Transfer sends a blind transfer (REFER) on a connected line.
+func (s *PhoneService) Transfer(id string, line int, target string) error {
+	return s.m.Transfer(id, line, target)
+}
+
+// AttendedTransfer joins the far ends of two lines (REFER with Replaces).
+func (s *PhoneService) AttendedTransfer(id string, line, other int) error {
+	return s.m.AttendedTransfer(id, line, other)
+}
+
+// Reinvite re-negotiates media: codec "" refreshes the session, otherwise switches codec.
+func (s *PhoneService) Reinvite(id string, line int, codec string) error {
+	return s.m.Reinvite(id, line, codec)
+}

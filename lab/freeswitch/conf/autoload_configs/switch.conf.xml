@@ -1,0 +1,10 @@
+<configuration name="switch.conf" description="Core Configuration">
+  <settings>
+    <param name="max-sessions" value="500"/>
+    <param name="sessions-per-second" value="50"/>
+    <param name="loglevel" value="info"/>
+    <param name="colorize-console" value="false"/>
+    <param name="rtp-start-port" value="20000"/>
+    <param name="rtp-end-port" value="20999"/>
+  </settings>
+</configuration>

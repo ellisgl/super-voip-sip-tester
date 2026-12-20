@@ -1,0 +1,73 @@
+<!--
+  Callee legs are always offered the full lab codec list (absolute_codec_string), not just the
+  caller's codec, so FreeSWITCH transcodes when the two phones have no codec in common.
+
+  svst lab dialplan (same numbering as the Asterisk lab)
+    1001-1008  plain RTP
+    2001-2008  SDES-SRTP (callee leg forced to SRTP)
+    3001-3008  WebRTC (FreeSWITCH detects WS/WSS contacts and uses DTLS-SRTP)
+    9196 echo · 9197 1004 Hz tone · 9198 DTMF readback · 9199 hold music
+-->
+<include>
+  <extension name="lab_srtp">
+    <condition field="destination_number" expression="^(200[1-8])$">
+      <action application="set" data="hangup_after_bridge=true"/>
+      <action application="set" data="call_timeout=30"/>
+      <action application="bridge" data="{absolute_codec_string='$${outbound_codec_prefs}',rtp_secure_media=mandatory:AES_CM_128_HMAC_SHA1_80:AES_CM_128_HMAC_SHA1_32}user/$1@$${domain}"/>
+    </condition>
+  </extension>
+
+  <!-- IPv6 callers (profile internal-ipv6) reach IPv6 phones: look the callee up on that profile. -->
+  <extension name="lab_local_ipv6">
+    <condition field="${sofia_profile_name}" expression="^internal-ipv6$"/>
+    <condition field="destination_number" expression="^(100[1-8])$">
+      <action application="set" data="hangup_after_bridge=true"/>
+      <action application="set" data="call_timeout=30"/>
+      <action application="bridge" data="{absolute_codec_string='$${outbound_codec_prefs}'}${sofia_contact(internal-ipv6/$1@$${domain})}"/>
+    </condition>
+  </extension>
+
+  <extension name="lab_local">
+    <condition field="destination_number" expression="^([13]00[1-8])$">
+      <action application="set" data="hangup_after_bridge=true"/>
+      <action application="set" data="call_timeout=30"/>
+      <action application="set" data="ringback=%(2000,4000,440,480)"/>
+      <action application="bridge" data="{absolute_codec_string='$${outbound_codec_prefs}'}user/$1@$${domain}"/>
+    </condition>
+  </extension>
+
+  <extension name="lab_echo">
+    <condition field="destination_number" expression="^9196$">
+      <action application="answer"/>
+      <action application="sleep" data="500"/>
+      <action application="echo"/>
+    </condition>
+  </extension>
+
+  <extension name="lab_milliwatt">
+    <condition field="destination_number" expression="^9197$">
+      <action application="answer"/>
+      <action application="playback" data="tone_stream://%(1000,0,1004);loops=-1"/>
+    </condition>
+  </extension>
+
+  <!-- DTMF readback: enter digits, end with #. They are sent back as RFC 2833 DTMF (no speech: lab has no sound files). -->
+  <extension name="lab_dtmf_readback">
+    <condition field="destination_number" expression="^9198$">
+      <action application="answer"/>
+      <action application="sleep" data="500"/>
+      <action application="read" data="1 32 tone_stream://%(200,0,800) lab_digits 15000 #"/>
+      <action application="sleep" data="300"/>
+      <action application="send_dtmf" data="${lab_digits}@250"/>
+      <action application="sleep" data="1000"/>
+      <action application="hangup"/>
+    </condition>
+  </extension>
+
+  <extension name="lab_hold_music">
+    <condition field="destination_number" expression="^9199$">
+      <action application="answer"/>
+      <action application="playback" data="$${hold_music}"/>
+    </condition>
+  </extension>
+</include>

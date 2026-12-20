@@ -1,0 +1,21 @@
+<include>
+  <!-- LAB_BIND_IP comes from the container environment (compose.yaml / lab/.env) -->
+  <X-PRE-PROCESS cmd="exec-set" data="lab_bind_ip=printenv LAB_BIND_IP"/>
+  <X-PRE-PROCESS cmd="exec-set" data="lab_bind_ip6=printenv LAB_BIND_IP6"/>
+
+  <!-- Registrations to any domain are accepted (force-register-domain), stored under this one -->
+  <X-PRE-PROCESS cmd="set" data="domain=$${lab_bind_ip}"/>
+  <X-PRE-PROCESS cmd="set" data="domain_name=$${domain}"/>
+
+  <X-PRE-PROCESS cmd="set" data="internal_sip_port=5090"/>
+  <X-PRE-PROCESS cmd="set" data="internal_tls_port=5091"/>
+  <X-PRE-PROCESS cmd="set" data="internal_ws_port=5066"/>
+  <X-PRE-PROCESS cmd="set" data="internal_wss_port=7443"/>
+  <X-PRE-PROCESS cmd="set" data="lab_tls_dir=/lab/tls"/>
+
+  <!-- G729 is passthrough-only in open-source FreeSWITCH (no transcoding) -->
+  <X-PRE-PROCESS cmd="set" data="global_codec_prefs=OPUS,G722,PCMU,PCMA,G729"/>
+  <X-PRE-PROCESS cmd="set" data="outbound_codec_prefs=OPUS,G722,PCMU,PCMA,G729"/>
+
+  <X-PRE-PROCESS cmd="set" data="hold_music=tone_stream://%(251,0,315,250,435,415);loops=-1"/>
+</include>

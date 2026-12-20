@@ -1,0 +1,13 @@
+{
+  "name": "svst-lab-webrtc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/page.ts --outfile dist/page.js --target browser",
+    "test": "bun src/webrtc-test.ts"
+  },
+  "dependencies": {
+    "jssip": "3.15.1",
+    "playwright": "1.66.1"
+  }
+}

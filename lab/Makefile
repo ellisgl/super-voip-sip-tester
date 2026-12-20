@@ -1,0 +1,67 @@
+# svst lab. Run from the repo root as: make -C lab <target>
+SHELL := /bin/bash
+.SHELLFLAGS := -o pipefail -c
+COMPOSE := docker compose
+FORCE ?=
+UP_BUILD ?= --build   # CI builds the images first (with a cache) and passes UP_BUILD=
+
+.PHONY: help up down restart build logs ps certs reset status smoke calltest webrtctest probe test ast-cli fs-cli
+
+help:
+	@echo "Targets: up down restart build logs ps status smoke calltest webrtctest probe test certs reset ast-cli fs-cli"
+	@echo "  make calltest ARGS='--only asterisk -v'   pass options to a test client"
+	@echo "  make certs FORCE=1   regenerate certificates (e.g. after changing LAB_BIND_IP)"
+
+certs:
+	@./scripts/gen-certs.sh $(if $(FORCE),--force,)
+
+build:
+	$(COMPOSE) --profile clients build
+
+up: certs
+	$(COMPOSE) up -d $(UP_BUILD) --wait
+	@$(MAKE) --no-print-directory status
+
+down:
+	$(COMPOSE) down
+
+restart: down up
+
+logs:
+	$(COMPOSE) logs -f --tail=200
+
+ps:
+	$(COMPOSE) ps
+
+status:
+	@echo "== Asterisk transports"; docker exec svst-asterisk asterisk -rx 'pjsip show transports' | grep -E 'Transport:' || true
+	@echo "== Asterisk HTTP (WS/WSS)"; docker exec svst-asterisk asterisk -rx 'http show status' | grep -E 'Enabled|bound' || true
+	@echo "== FreeSWITCH profile"; docker exec svst-freeswitch fs_cli -x 'sofia status profile internal' | grep -E 'BIND-URL|WS-BIND|TLS-BIND|^State' || true
+
+smoke:
+	@./scripts/smoke.py $(ARGS)
+
+# SIP calls with audio checks (baresip): transports, codecs, transcoding, SDES-SRTP, echo
+calltest:
+	$(COMPOSE) run --rm --build baresip $(ARGS)
+
+# WebRTC calls (headless Chromium + JsSIP): WS/WSS, DTLS-SRTP, ICE, Opus
+webrtctest:
+	$(COMPOSE) run --rm --build webrtc $(ARGS)
+
+# Our own Go stack (sipgo + diago + our codecs): register + call matrix incl. G.729 and WebRTC
+# ARGS e.g. ARGS="-pbx asterisk -filter webrtc -v"
+probe:
+	cd .. && go run ./cmd/svst-probe register $(ARGS) && go run ./cmd/svst-probe call $(ARGS)
+
+test: smoke calltest webrtctest probe
+
+reset:
+	$(COMPOSE) --profile clients down -v
+	rm -rf certs
+
+ast-cli:
+	docker exec -it svst-asterisk asterisk -rvvv
+
+fs-cli:
+	docker exec -it svst-freeswitch fs_cli

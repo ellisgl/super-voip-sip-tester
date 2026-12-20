@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Super VoIP SIP Tester</title>
+<meta name="description" content="Desktop SIP/VoIP tester: many softphones, every transport, automatic two-way audio checks, DTMF, transfers, SIP logs and YAML scenarios for CI.">
+<link rel="icon" href="appicon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e6e8ee; --muted: #98a0b3;
+    --accent: #3b82f6; --ok: #7ee787; --radius: 14px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f7f8fb; --panel: #ffffff; --line: #e3e6ee; --text: #161a22; --muted: #5b6375; --ok: #1a7f37; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  header.hero { padding: 72px 24px 40px; text-align: center; }
+  .hero img.logo { width: 96px; height: 96px; }
+  h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; margin: 16px 0 12px; letter-spacing: -0.02em; }
+  .tag { font-size: clamp(17px, 2.2vw, 21px); color: var(--muted); max-width: 720px; margin: 0 auto; }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 28px; }
+  .btn { display: inline-block; padding: 11px 20px; border-radius: 10px; text-decoration: none; font-weight: 600; border: 1px solid var(--line); color: var(--text); background: var(--panel); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .shot { margin: 40px auto 0; border-radius: var(--radius); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.35); max-width: 100%; height: auto; display: block; }
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); margin: 0 0 28px; max-width: 760px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .verdict { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; color: var(--ok); background: #0b1f12; border-radius: 10px; padding: 14px 18px; display: inline-block; text-align: left; line-height: 1.7; }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 20px; }
+  figure { margin: 0; }
+  figure img { width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; overflow-x: auto; font-size: 14px; line-height: 1.5; margin: 0; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  td, th { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; text-align: center; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header class="hero wrap">
+  <img class="logo" src="appicon.svg" alt="">
+  <h1>Super VoIP SIP Tester</h1>
+  <p class="tag">Run as many softphones as you need against your PBX, and know in a second whether
+    every call works in both directions. A phone that registers is not enough.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/EllisGL/super-voip-sip-tester/releases">Download</a>
+    <a class="btn" href="https://github.com/EllisGL/super-voip-sip-tester">Source on GitHub</a>
+    <a class="btn" href="https://github.com/EllisGL/super-voip-sip-tester/blob/main/docs/user-guide.md">User guide</a>
+  </div>
+  <img class="shot" src="screenshots/01b-call.png" width="1280" height="860" alt="Two phone cards in a call, each showing Rx and Tx checks">
+</header>
+
+<section>
+  <div class="wrap two">
+    <div>
+      <h2>Who hears whom</h2>
+      <p class="lead">Each phone sends an ID beacon, a short tone pattern that encodes the phone and the line.
+        The other phone decodes it, so the app checks each direction on its own. One-way audio, crossed
+        calls and transcoding failures show up at once, with no headset needed.</p>
+    </div>
+    <div style="text-align:center">
+      <div class="verdict">1002 0:12<br>Rx: hearing Phone 2 L1 ✓<br>Tx: heard by Phone 2 L1 ✓<br>OPUS · rtp · tx 612 / rx 611</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Everything a SIP deployment uses</h2>
+    <p class="lead">Each phone has its own connection profile, so one workspace can test every path through your PBX.</p>
+    <div class="grid">
+      <div class="card"><h3>Transports</h3><p>UDP, TCP, TLS with client certificates and SNI, WS, WSS. DNS NAPTR/SRV, outbound proxy, IPv4 and IPv6.</p></div>
+      <div class="card"><h3>Media</h3><p>RTP, SRTP (SDES) and WebRTC (ICE + DTLS-SRTP) with STUN/TURN.</p></div>
+      <div class="card"><h3>Codecs</h3><p>G.711 µ-law and A-law, G.722, G.729A and Opus, each checked by the beacon.</p></div>
+      <div class="card"><h3>DTMF</h3><p>Sent and decoded three ways: RFC 4733, in-band and SIP INFO, to show what the PBX converts.</p></div>
+      <div class="card"><h3>Call features</h3><p>Hold, blind and attended transfer, re-INVITE codec changes, early media, session timers.</p></div>
+      <div class="card"><h3>Diagnostics</h3><p>Loss, jitter, RTT and MOS from RTCP; call timings; a SIP log with ladder diagrams and pcap export.</p></div>
+      <div class="card"><h3>Real audio</h3><p>Send a WAV file or your microphone, play to a speaker, and record each call to stereo WAV.</p></div>
+      <div class="card"><h3>Safe secrets</h3><p>Passwords go in the OS keychain, never in config files.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap two">
+    <div>
+      <h2>Scenarios for CI</h2>
+      <p class="lead">Write call flows in YAML and run them from the app or headless with <code>svst-cli</code>.
+        Results come as JUnit for your CI and as a self-contained HTML report.</p>
+<pre>svst-cli run --junit junit.xml \
+  --html report.html tests/</pre>
+    </div>
+<pre>name: Basic call, WSS to UDP
+phones:
+  a: { profile: my-pbx-wss, account: ext-201 }
+  b: { profile: my-pbx-udp, account: ext-202,
+       auto_answer: true }
+steps:
+  - a.dial: ${b.ext}
+  - both.expect_audio
+  - a.send_dtmf: { digits: "123#", mode: rfc4733 }
+  - b.expect_dtmf: "123#"
+  - a.hangup</pre>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Screenshots</h2>
+    <div class="gallery">
+      <figure><img src="screenshots/02-call-diagnostics.png" loading="lazy" alt="Diagnostics panel"><figcaption>Diagnostics: RTCP, timings, DTMF by method, re-INVITE</figcaption></figure>
+      <figure><img src="screenshots/07-scenarios-results.png" loading="lazy" alt="Scenario runner"><figcaption>Scenario runner with step results and run log</figcaption></figure>
+      <figure><img src="screenshots/04-gear.png" loading="lazy" alt="Phone settings"><figcaption>Connection profile and account per phone</figcaption></figure>
+      <figure><img src="screenshots/04b-gear-audio.png" loading="lazy" alt="Audio settings"><figcaption>Real audio: WAV, microphone, speaker, recording</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Download</h2>
+    <p class="lead">Free and open source (BSD-3-Clause). Every package includes <code>svst-cli</code>.</p>
+    <table>
+      <tr><th>System</th><th>Package</th></tr>
+      <tr><td>Ubuntu 24.04+, Debian 13+</td><td><code>.deb</code></td></tr>
+      <tr><td>Fedora 40+</td><td><code>.rpm</code></td></tr>
+      <tr><td>Arch Linux</td><td><code>.pkg.tar.zst</code></td></tr>
+      <tr><td>macOS 11+ (Apple Silicon)</td><td><code>.dmg</code></td></tr>
+      <tr><td>Windows 10/11 (64-bit)</td><td>installer <code>.exe</code> or <code>.zip</code></td></tr>
+    </table>
+    <div class="cta" style="justify-content:flex-start">
+      <a class="btn primary" href="https://github.com/EllisGL/super-voip-sip-tester/releases">Get the latest release</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Super VoIP SIP Tester · BSD-3-Clause © EllisGL ·
+    <a href="https://github.com/EllisGL/super-voip-sip-tester">GitHub</a></div>
+</footer>
+</body>
+</html>
