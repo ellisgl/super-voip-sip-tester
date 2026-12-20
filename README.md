@@ -108,7 +108,8 @@ make PUREGO=1 # no cgo: no Opus and no audio devices
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) explains the layout, the Docker [test lab](docs/lab.md)
-(Asterisk + FreeSWITCH) and the integration and UI tests.
+(Asterisk + FreeSWITCH) and the integration and UI tests. The
+[developer guide](docs/developer-guide.md) explains how the code works and how to extend it.
 
 ## License
 

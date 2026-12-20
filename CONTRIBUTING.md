@@ -1,7 +1,8 @@
 # Contributing
 
 Thanks for helping. This file covers setting up, the code layout, the tests and the rules
-for changes. [`PLAN.md`](PLAN.md) has the design, the roadmap and what each phase found
+for changes. The [developer guide](docs/developer-guide.md) explains the architecture, the
+audio check and common changes (UI actions, scenario steps, codecs). [`PLAN.md`](PLAN.md) has the design, the roadmap and what each phase found
 about the SIP stacks and PBXs.
 
 ## Setup

@@ -33,7 +33,7 @@ audio checks. See `PLAN.md` for the design and roadmap.
 - `frontend/`: `src/` (main, phone card, gear panel), `bindings/` (generated), `dist/` (build output, embedded).
 - `lab/`: Docker Compose Asterisk + FreeSWITCH test lab and reference clients. See `lab/README.md`.
 - `build/`: icons (`appicon.svg`, rendered by `make icons`), nfpm config, macOS Info.plist/entitlements, NSIS installer. `scripts/package-*.sh` use them.
-- Docs: `README.md`, `docs/user-guide.md` (screenshots from `make docs-shots`), `CONTRIBUTING.md`; project page in `site/` (`pages.yml`).
+- Docs: `README.md`, `docs/user-guide.md` (screenshots from `make docs-shots`), `docs/developer-guide.md`, `docs/lab.md`, `CONTRIBUTING.md`; project page in `site/` (`pages.yml`).
 
 ## Commands
 - `make` (cgo: needs `libgtk-4-dev libwebkitgtk-6.0-dev`) or `make PUREGO=1` (no cgo, no Opus): builds `bin/svst`

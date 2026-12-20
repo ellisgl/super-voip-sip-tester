@@ -484,6 +484,246 @@ App: `cmd/svst` (`make`, or `make PUREGO=1` without cgo). Lab tests: `make lab-t
 - The beacon stays the only source the app can check. With a WAV, the microphone or silence the far end still identifies what it hears when that is a beacon (the lab test sends a WAV of another phone's beacon), but our own Tx shows "off".
 - malgo loads audio backends at run time (ALSA/PulseAudio/CoreAudio/WASAPI), so the binary links no audio libraries and starts on machines without sound.
 
+### Phase 6: Emulated phones (planned 2026-12-20)
+
+**Goal.** A phone card can act like a specific desk phone model. It is set up in one of
+two ways (§6.3, *Setup*): **manually**, or **from provisioning files**. With provisioning,
+it finds its provisioning server, fetches that model's files by MAC address and builds its
+accounts and keys from them. Either way it then behaves like the model on the wire: User-Agent, headers,
+check-sync reboots, intercom auto-answer, BLF/MWI subscriptions, line keys and expansion
+modules. This tests what a PBX's endpoint manager produces and how the PBX treats each
+model, without the hardware.
+
+**Not in scope:** running vendor firmware, SCCP (Cisco 7940/7960 are emulated with their
+SIP firmware only), drawings of the phones or vendor logos (model names are used only to
+say what we emulate), vendor XML browser and push applications (maybe later), DECT/cordless phones (the VSP600
+base was dropped; the VSP736's DECT handset pairing is left out too).
+
+#### 6.1 Models (first set)
+
+These are first notes from memory and a quick search. **Every cell has to be checked
+against the admin guide, and if possible a capture from a real phone, before it goes into
+the catalog (step 6a).** "?" marks what is still unknown.
+
+| Model | Files it asks for (in order) | Format | Fetch | Line keys | Expansion module | Notes |
+|---|---|---|---|---|---|---|
+| Cisco 7940 / 7960 (SIP 8.x) | `OS79XX.TXT`, `SIPDefault.cnf`, `SIP<MAC>.cnf` (MAC upper case), `RINGLIST.DAT`, `dialplan.xml` | `key: value` text | TFTP only | 2 / 6 | 7960: 7914 (14 keys, up to 2) on SIP firmware? | DHCP option 150 or 66. No BLF in SIP firmware? |
+| Cisco SPA504G | Profile Rule, default `/spa$PSN.cfg`; then whatever the profile points to (often `spa<MAC>.xml`) | XML `<flat-profile>` | TFTP, HTTP, HTTPS | 4 | SPA500S (32 keys, up to 2) | Macros in URLs (`$MA`, `$PSN`); BLF by dialog SUBSCRIBE and BroadSoft lists |
+| Aastra 6730i / 6731i | `aastra.cfg`, `<model>.cfg`, `<MAC>.cfg` (later files override earlier) | `key: value` text | TFTP, FTP, HTTP, HTTPS | 6730i ?, 6731i 8 ? | none known (6735i and later have them) | Local changes survive and beat server files; `.tuz` encrypted files exist |
+| Grandstream GXP2120 | `cfg<mac>.xml`, then `cfg<mac>` (legacy binary), then a model or `cfg.xml` fallback | XML P-values (`<P47>…`) | TFTP, HTTP, HTTPS | 6 lines + 7 keys ? | GXP-2000EXT ? (1–2) | Legacy binary format is likely out of scope |
+| Panasonic KX-HDV230 | `Config{MODEL}.cfg`, `{mac}.cfg` (lower case); URLs set by the admin, with `{mac}`/`{MODEL}` macros | `KEY="value"` text with a fixed header line | TFTP, HTTP, HTTPS, FTP | ? | KX-HDV20 (up to 5; key count ?) | DSS keys are numbered across consoles |
+| Polycom SoundPoint IP 331 | `<MAC>.cfg` or `000000000000.cfg` (master), then the files its `CONFIG_FILES` lists, `<MAC>-phone.cfg` | XML attributes (`reg.1.address=…`) | FTP (default), TFTP, HTTP, HTTPS | 2 | none | DHCP option 160 as well as 66; writes logs/overrides back to the server |
+| VTech VSP715 / 725 / 726 / 736 | `<model>.cfg`, `<model>_<MAC>.cfg` (upper case) | `module.key = value`? | TFTP, FTP, HTTP, HTTPS | ? | none known | Model numbers to check with the guides |
+| Yealink SIP-T28P | `y000000000000.cfg` (common to the T28), `<mac>.cfg` (lower case) | `key = value` with `#!version:1.0.0.1` header | TFTP, FTP, HTTP, HTTPS | 6 + 10 DSS | EXP38 (38 keys) / EXP39 (20 × 2 pages), up to 6 | Optional AES-encrypted files |
+
+Sources so far: [VTech VSP725 file types](https://www.manualslib.com/manual/868717/Vtech-Vsp725.html?page=77),
+[Panasonic HDV230 configuration](https://docs.connect.panasonic.com/pcc/support/sipphone/technic/HDV230/configuration.html),
+[Grandstream provisioning guide](https://documentation.grandstream.com/knowledge-base/sip-device-provisioning-guide/embed/),
+[Aastra 6731i config (FreePBX)](https://community.freepbx.org/t/aastra-6731i-config/21955),
+[Aastra expansion keys in EPM](https://community.freepbx.org/t/aastra-536m-expansion-panel-provisioning/6025).
+
+#### 6.2 Finding the provisioning server, and keeping DHCP off the real network
+
+A real phone gets its provisioning URL from DHCP: option 66 (most), 150 (Cisco), 160
+(Polycom) or vendor option 43. It also sends a vendor class (option 60, for example
+`Cisco Systems, Inc. IP Phone CP-7960`), and many DHCP servers pick the option 66 value
+by that class. Copying this exactly means sending DHCP packets with a made-up MAC from
+the user's machine, onto the user's network. That can do harm:
+
+- A DISCOVER makes the server **offer and reserve an address**. Many emulated MACs can
+  use up a small pool, and every MAC leaves a lease record behind.
+- A REQUEST or DECLINE takes an address, or marks one bad, on someone else's server.
+- With DHCP snooping or port security, a `chaddr` that isn't the port's real MAC is
+  dropped. The switch may log it, or shut the port.
+- The DHCP client port (68) belongs to the OS's own DHCP client, and raw sockets need
+  root or `CAP_NET_RAW`.
+
+So discovery has modes. The default sends **no DHCP packets at all**:
+
+| Mode | Packets on the network | What it gives | Default |
+|---|---|---|---|
+| **Fixed URL** | none | The provisioning URL typed in (or the model's default) | yes |
+| **Simulated DHCP** | none | You enter the options a DHCP server would give (66, 150, 160, 43, per vendor class). The phone then follows the same parsing and fallbacks as the real thing (TFTP host vs URL, option precedence per model) | |
+| **Host lease** | none | Reads the options the OS already got for its own lease. Linux: NetworkManager / systemd-networkd / dhclient lease files. macOS: `ipconfig getpacket <if>`. Windows: `DhcpRequestParams`, which may itself send an INFORM: check that. Only works if the OS asked for option 66, and it never shows the vendor-class answer | |
+| **INFORM probe** | 1 DHCPINFORM per press, from the host's real MAC and IP, with the model's option 60 | The server's answer for that vendor class. INFORM (RFC 2131 §3.4) **allocates nothing and creates no lease**. Opt-in per interface, with a warning; needs privileges for port 68; some home routers ignore INFORM | |
+| **Lab DHCP** | only on an isolated network | DISCOVER/OFFER exactly like the phone (fake MAC, option 60), but only against the lab's DHCP server on an `internal: true` Docker network or a network namespace. The client runs inside the lab (a `svst-cli` container), so nothing reaches the LAN. Never sends REQUEST | |
+
+Rules for the code:
+- No DISCOVER/REQUEST/DECLINE/RELEASE on a host interface, ever. The real DHCP handshake only
+  exists in the lab mode, and the code refuses to run it unless the interface belongs to the
+  lab network.
+- Active probes are rate-limited (one per press, never one per phone at connect time) and
+  logged in the provisioning log, like SIP messages.
+- The UI says which mode found the URL, so a result from "Simulated" is never mistaken for
+  what the network really says.
+- Scenarios can use Manual, Simulated and Lab modes; CI uses Lab mode.
+
+#### 6.3 Design
+
+- **`internal/models`: the catalog.** One entry per model, as data (embedded YAML or Go):
+  - provisioning: the file names, their order and macros, the MAC case, protocols, DHCP
+    options and the vendor class
+  - SIP identity: the User-Agent template, Allow/Supported/Accept headers, Contact
+    parameters, Remote-Party-ID or P-Asserted-Identity, registration habits (expiry,
+    re-register timing)
+  - behaviour: the auto-answer/intercom triggers (`Alert-Info`, `Call-Info: answer-after`),
+    what check-sync does (fetch again, then reboot or not)
+  - keys: line keys, DSS/BLF keys, and expansion modules (keys × pages, how many can attach)
+- **`internal/provision`:**
+  - fetchers for HTTP/HTTPS (basic/digest auth, client certificate), TFTP
+    (`pin/tftp`, MIT) and FTP (`jlaffaye/ftp`, ISC)
+  - URL macro expansion and discovery (§6.2; `insomniacslk/dhcp`, BSD-3, for the lab and
+    INFORM modes)
+  - one parser per format family (Cisco `.cnf`, SPA flat-profile XML, Aastra, Grandstream
+    P-values, Panasonic, Polycom XML, VTech, Yealink)
+  - each parser produces a common `Provisioned` result: server, transport, accounts,
+    codecs, keys and expansion-module keys, plus **warnings** for settings we don't
+    understand, missing required ones and bad values. This doubles as the "validate the
+    PBX's files" report
+  - every request, response and parse result goes to a per-phone provisioning log (shown
+    and exported like the SIP log)
+- **Setup: manual or provisioned.** Every model phone has a `setup` of `manual` or
+  `provisioned`.
+  - **Manual:** like using the phone's own web page. You pick the model, MAC and expansion
+    modules, give each line key a profile + account (our normal ones), and assign the DSS,
+    BLF and expansion keys in the gear panel. It is all saved in the workspace TOML, so it
+    needs no provisioning server. The model's SIP identity and behaviour still apply.
+    Check-sync on a manual phone is logged and, as the model would, causes a re-register or
+    restart, but no fetch.
+  - **Provisioned:** accounts and keys come from the files (§6.2, §6.3 `internal/provision`)
+    and show read-only on the card. **Fetch now** and check-sync fetch them again.
+  - **Import file:** a provisioned phone can also load a vendor file from disk instead of a
+    server (same parser and warnings), for testing a file before it's deployed.
+  - **Local overrides:** real phones keep some local changes over the server's (Aastra
+    does). A provisioned phone can override single settings in the gear panel. Overrides
+    are listed, can be cleared, and follow the model's precedence rules.
+  - **Convert:** "Copy to manual" turns the provisioned result into a manual setup (minus
+    passwords, which you then enter: they go to the keychain).
+- **Config:** `PhoneSlot` gets `model`, `mac`, `expansion` (module type and count), `setup`,
+  `keys` (manual key assignments) and `provisioning` (mode, URL, DHCP options for
+  Simulated, the probe interface, overrides).
+  - Profiles and accounts that come from provisioning live **in memory**.
+  - **Passwords from provisioning files never go to TOML**; provisioning-server
+    credentials go to the keychain.
+  - A slot with no `model` is today's generic phone, unchanged.
+- **`internal/phone`:**
+  - per-model hooks for the headers on REGISTER, INVITE and the 200
+  - out-of-dialog NOTIFY in `requestMiddleware`: `check-sync`/`resync` runs provisioning
+    again, then restarts the phone if the model reboots
+  - intercom auto-answer
+  - a **subscription manager** for `dialog` (RFC 4235, BLF), `presence` and
+    `message-summary` (RFC 3842, MWI), including RFC 4662 resource lists. Neither sipgo nor
+    diago has SUBSCRIBE dialogs, so we build them on sipgo client transactions, with
+    refresh, 481 recovery and a deadline on every step
+  - `Key{Kind: line|blf|speeddial|park|dnd|…, Value, Label, Lamp}` in `State`
+- **UI:**
+  - the normal phone card with a model badge and the MAC
+  - a key panel: line and DSS keys with lamp states (idle, ringing, busy, held), and
+    expansion modules as pages that you can press
+  - a *Model* section in the gear panel: model, MAC, expansion modules, **Manual /
+    Provisioned**; for manual, the line and key assignments
+  - a *Provisioning* section in the gear panel: mode, URL or DHCP fields, **Fetch now**, **Import file**, overrides, the
+    last result, the file list (view the raw file), and warnings
+  - an "Add phone" choice for the model
+- **Scenarios:**
+  - inline phones can name a `model` and `mac`, and either `keys` (manual) or
+    `provisioning`
+  - new steps: `provision`, `press_key`, `expect_provisioned`, `expect_key: {key, lamp}`,
+    `expect_mwi`, `expect_subscription`, `expect_auto_answer`
+
+#### 6.4 Lab
+
+**Decision (2026-12-20):** many features, low overhead. **No FreePBX and no FusionPBX**:
+not in the lab, not as an option. Provisioning files are **written by hand** as templates,
+which is less "friendly" than a GUI endpoint manager but simpler, exact and reviewable in
+git. (No commercial Endpoint Manager is available anyway, and OSS Endpoint Manager is
+unmaintained and broken on FreePBX 17.) So the lab uses **one PBX-neutral provisioning
+service of our own, plus each PBX's built-in tools**. That covers every model
+in §6.1 on both Asterisk and FreeSWITCH, runs in CI, and needs no license.
+
+Provisioning files hardly depend on the PBX: they name a server, a port, a transport and
+the accounts. The lab already has the same extensions (1001–1008) on both PBXs. So each
+model is rendered twice, once per PBX, from the same template:
+
+```
+lab/provd/devices.yaml     model × PBX → MAC, accounts per line, BLF/speed-dial/expansion keys
+lab/provd/templates/       one template per model (Cisco .cnf, SPA XML, Aastra, Grandstream,
+                           Panasonic, Polycom, VTech, Yealink): written by us from the admin guides
+        ↓ provd renders them for the lab host and serves them
+TFTP :69 · HTTP :8088 · HTTPS :8089 (optional client cert) · FTP :2121 · DHCP (isolated network only)
+```
+
+- **`provd`** is a small Go program in `lab/provd/`, with its own `go.mod`, so it isn't part
+  of the app or its dependencies. Why our own instead of dnsmasq + nginx + vsftpd:
+  - one container, one config
+  - every request is logged with its file name and whether it was found, and the tests read
+    that log over HTTP (`/_log`). So a lab test can check that the phone asked for
+    `SIPDefault.cnf` and then `SIP<MAC>.cnf`, not only that it got configured
+  - protocol options can be switched per test (auth on/off, case of the MAC in file names,
+    a missing file, a broken file)
+  - its libraries: `pin/tftp` (MIT), an FTP server library (`fclairamb/ftpserverlib`, MIT),
+    and `insomniacslk/dhcp` server4 (BSD-3)
+- **Templates are ours, written by hand** from the vendors' admin guides and example files:
+  short, commented, one per model, with only the settings the tests need. The
+  same rendered files are the **golden test files** for the parsers' unit tests, so unit
+  tests and lab tests use the same data.
+- **DHCP** runs as a second `provd` instance on an `internal: true` Docker network, never on
+  the host network. It answers by vendor class (option 60), with options 66, 150, 160 and 43
+  per model. The lab DHCP tests run `svst-cli` in a container on that network (§6.2).
+- **Asterisk:**
+  - `hint`s on the lab extensions (BLF), plus `presence`
+  - `app_voicemail` boxes for MWI
+  - a paging/intercom extension (`Alert-Info` and `Call-Info` answer-after)
+  - `pjsip_notify.conf` for check-sync (`pjsip send notify <type> endpoint <ext>`; the
+    sample file has `aastra-check-cfg`, `polycom-check-cfg`, `sipura-check-cfg`,
+    `linksys-cold-restart`, `cisco-check-cfg`; we add entries for Yealink, Grandstream,
+    Panasonic and VTech)
+  - `res_phoneprov` + `res_pjsip_phoneprov_provider`, now `noload`: Asterisk only ships a
+    Polycom profile. We test that one as is (our IP 331 against Asterisk's own provisioning)
+    and can add profiles for the others
+- **FreeSWITCH:**
+  - `manage-presence` on (it's `false` now) for BLF and presence
+  - `mod_voicemail` for MWI
+  - an intercom extension
+  - check-sync through `sofia profile internal check_sync <user>@<domain>`
+- **Not in the lab, by decision:** FreePBX (with or without Endpoint Manager) and FusionPBX.
+  Users who run them point an emulated phone at their own server (Fixed URL), or import the
+  files they generate.
+
+Coverage this gives, for each of the 8 model families (Cisco 7940/7960, SPA504G, Aastra
+6730i/6731i, GXP2120, KX-HDV230, IP 331, the VSP desk phones, T28P) × both PBXs:
+
+| What | Covered by |
+|---|---|
+| Discovery (DHCP 66/150/160/43, vendor class) | `provd` DHCP on the isolated network |
+| Fetch over each protocol the model supports | `provd` TFTP/HTTP/HTTPS/FTP |
+| File names, order, MAC case, fallbacks | `provd` request log |
+| Parsing, warnings | golden files (unit) + the same files in the lab |
+| A PBX's own provisioning | Asterisk res_phoneprov (Polycom) |
+| Registration and calls with the model's headers | Asterisk + FreeSWITCH |
+| Check-sync | `pjsip send notify` / `sofia … check_sync` |
+| BLF, presence, MWI, intercom | hints, voicemail, paging extension on both PBXs |
+| Expansion-module keys | keys in `devices.yaml` → templates → BLF on both PBXs |
+
+#### 6.5 Steps
+
+- [ ] **6a Research and fixtures:** fill in §6.1 from the admin guides; collect the vendors' example files and admin-guide parameter lists. No real phones, so User-Agent and header habits come from the manuals and public captures, marked *from docs* in the catalog
+- [ ] **6b Models + manual setup:** the catalog, `model`/`mac`/`setup`/`keys` in the config, the gear panel *Model* section, catalog-driven headers, check-sync (re-register/restart), intercom auto-answer. Lab: intercom extensions and check-sync (`pjsip_notify.conf`, `sofia … check_sync`) on both PBXs. Lab tests that the PBX sees the right User-Agent and headers per model
+- [ ] **6c Keys:** subscription manager (BLF, presence, MWI, resource lists), line and DSS keys, expansion modules, key panel UI, scenario steps (`press_key`, `expect_key`, `expect_mwi`, …). Lab: hints/presence and voicemail on Asterisk, `manage-presence` and `mod_voicemail` on FreeSWITCH. Lab tests against both PBXs
+- [ ] **6d Lab provisioning:** `lab/provd` (TFTP/HTTP/HTTPS/FTP, request log), templates + `devices.yaml` for every model × both PBXs (these are also the golden files), Asterisk res_phoneprov on
+- [ ] **6e Provisioning engine:** fetchers, macros, parsers, warnings, provisioning log; Fixed URL + Simulated + Host lease modes, file import, overrides, "Copy to manual"; gear panel *Provisioning* section; check-sync fetches again; `svst-cli provision` for a validate-only report. Unit tests on fixtures; lab tests against `provd` and Asterisk's res_phoneprov
+- [ ] **6f DHCP:** lab mode (isolated network, container client), then the INFORM probe with its opt-in and privilege checks. Lab tests only; no unit test touches a real interface
+- [ ] **6g Docs:** user guide (models, manual vs provisioned setup, provisioning modes, the DHCP safety notes), developer guide (adding a model), scenario format
+
+#### 6.6 Open questions and risks
+
+- **Accuracy without hardware.** The catalog is only as good as its sources. Captures from real phones would help most. Mark each catalog field as *verified* or *from docs*.
+- **Vendor device certificates.** Some PBXs/endpoint managers trust only the vendor's factory certificate for HTTPS provisioning (Polycom, Yealink, Cisco). We can't have those. Such setups will fail by design; the warning should say so.
+- **Encrypted files** (Yealink AES, Aastra `.tuz`, Grandstream legacy binary): support the ones with published, keyed formats; report the others as "encrypted, not supported".
+- **Grandstream and VTech key layouts** and the 7914-on-SIP-firmware question are unconfirmed.
+- **Templates written from the manuals** may differ from what endpoint managers (FreePBX EPM, FusionPBX, 3CX) really produce. The parsers must therefore be lenient: unknown settings are warnings, not errors. If someone shares real endpoint-manager output for one of these models later, add it as a golden file.
+- **Trademarks:** use model names only to describe compatibility ("behaves like a Yealink SIP-T28P"), with no logos or faceplates. Add a note to the README.
+
 ---
 
 ## 9. Risks
