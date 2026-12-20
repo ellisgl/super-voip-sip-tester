@@ -231,6 +231,8 @@ func (p *Phone) runOutgoing(ctx context.Context, l *line, uri sip.Uri, pre *diag
 		headers := append(inviteHeaders(pr, rt, expires), modelHeaders...)
 		if pre != nil {
 			d = pre
+		} else if dg == nil { // the phone stopped meanwhile (Stop clears dg)
+			err = errors.New("phone stopped")
 		} else {
 			d, err = dg.NewDialog(uri, diago.NewDialogOptions{})
 		}

@@ -415,6 +415,10 @@ func (p *Phone) setReg(gen int, s RegStatus, code int, reason string) {
 func (p *Phone) registerOnce(ctx context.Context, gen int) error {
 	p.mu.Lock()
 	dg, pr, acc, pw, rt := p.dg, p.s.Profile, p.s.Account, p.s.Password, p.route
+	if dg == nil || !p.running { // stopped meanwhile (Stop clears dg)
+		p.mu.Unlock()
+		return context.Canceled
+	}
 	var dest string
 	if rt != nil && !rt.direct {
 		dest = rt.target().Addr()
@@ -513,6 +517,8 @@ func (p *Phone) Stop() {
 	ua, done := p.ua, p.tickDone
 	p.ua, p.dg, p.local, p.route, p.st.Route = nil, nil, "", nil, nil
 	p.mu.Unlock()
+	// A Register() between Unregister and running = false started a loop: wait for it.
+	p.stopRegLoop()
 	<-done
 	if ua != nil {
 		_ = ua.Close()
