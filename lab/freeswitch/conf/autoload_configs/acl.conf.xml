@@ -1,0 +1,10 @@
+<!-- svst lab ACLs. lab_esl: who may use the event socket (this machine and the lab
+     address's /24, e.g. the app's PBX console on another machine of the lab LAN). -->
+<configuration name="acl.conf" description="Network Lists">
+  <network-lists>
+    <list name="lab_esl" default="deny">
+      <node type="allow" cidr="127.0.0.0/8"/>
+      <node type="allow" cidr="$${lab_bind_ip}/24"/>
+    </list>
+  </network-lists>
+</configuration>

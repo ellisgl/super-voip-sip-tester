@@ -1,9 +1,12 @@
-<!-- ESL, localhost only. Lab password: ClueCon -->
+<!-- ESL (event socket) on the lab address, port 8021. Lab password: ClueCon.
+     Clients from this machine or its LAN subnet only (the app's PBX console, fs_cli,
+     scripts). Anyone who can reach it controls the PBX: keep the lab on a trusted network. -->
 <configuration name="event_socket.conf" description="Socket Client">
   <settings>
     <param name="nat-map" value="false"/>
-    <param name="listen-ip" value="127.0.0.1"/>
+    <param name="listen-ip" value="$${lab_bind_ip}"/>
     <param name="listen-port" value="8021"/>
     <param name="password" value="ClueCon"/>
+    <param name="apply-inbound-acl" value="lab_esl"/>
   </settings>
 </configuration>

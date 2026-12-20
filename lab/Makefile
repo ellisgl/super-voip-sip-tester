@@ -37,6 +37,10 @@ status:
 	@echo "== Asterisk transports"; docker exec svst-asterisk asterisk -rx 'pjsip show transports' | grep -E 'Transport:' || true
 	@echo "== Asterisk HTTP (WS/WSS)"; docker exec svst-asterisk asterisk -rx 'http show status' | grep -E 'Enabled|bound' || true
 	@echo "== Trunks (FreeSWITCH gateways → Asterisk)"; docker exec svst-freeswitch fs_cli -x 'sofia status' | grep -E 'trunks::' || true
+	@echo "== PBX APIs"; H=$${LAB_BIND_IP:-127.0.0.1}; \
+	  (printf 'Action: Login\r\nUsername: lab-ro\r\nSecret: lab-ro\r\n\r\nAction: Logoff\r\n\r\n' | timeout 3 nc $$H 5038 | grep -q 'Authentication accepted' && echo "AMI      $$H:5038  ok") || echo "AMI      $$H:5038  FAIL"; \
+	  (curl -sf -u lab:lab-ari http://$$H:8088/ari/asterisk/ping >/dev/null && echo "ARI      http://$$H:8088/ari  ok") || echo "ARI      http://$$H:8088/ari  FAIL"; \
+	  (printf 'auth ClueCon\n\nexit\n\n' | timeout 3 nc $$H 8021 | grep -q '+OK accepted' && echo "ESL      $$H:8021  ok") || echo "ESL      $$H:8021  FAIL"
 	@echo "== provd"; curl -sf http://$${LAB_BIND_IP:-127.0.0.1}:8780/_devices | python3 -c 'import json,sys; print(len(json.load(sys.stdin)), "devices")' || true
 	@echo "== FreeSWITCH profile"; docker exec svst-freeswitch fs_cli -x 'sofia status profile internal' | grep -E 'BIND-URL|WS-BIND|TLS-BIND|^State' || true
 
