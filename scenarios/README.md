@@ -60,6 +60,30 @@ Kinds: `line`, `blf`, `presence`, `speeddial`, `voicemail`, `park`, `intercom`, 
 1-based across the phone's line and programmable keys (on a module: across its pages).
 Line keys nobody assigns follow the phone's lines.
 
+**Provisioned phones.** With `provisioning`, a phone with a `model` gets its server, account
+and keys from the model's config files instead, like the real phone (no `profile` or `account`
+needed; a `profile` still supplies media and codecs):
+
+```yaml
+  desk:
+    model: grandstream-gxp2120
+    mac: "00:0b:82:f0:00:06"
+    provisioning: http://${env.LAB_BIND_IP:-127.0.0.1}:8780/fs/      # or tftp://, ftp://, file:///dir/
+  desk2:
+    model: yealink-t28p
+    provisioning:
+      dhcp: { 66: "tftp://10.0.0.5/" }     # simulated DHCP options (no packets are sent)
+      user: prov                           # server login; password: is kept in memory only
+      overrides: { account.1.transport: 2 }
+  desk3:
+    model: cisco-7960
+    provisioning: { files: [SIPDefault.cnf, SIP000D28A00002.cnf] }    # imported files
+```
+
+Other keys: `discovery`, `interface`, `password`, `ca_file`, `client_cert`, `client_key`,
+`insecure`. Only `${env.NAME}` (with an optional `:-default`) works in provisioning values.
+`scenarios/lab-provisioning.yaml` has lab examples.
+
 Before the first step, each phone must be registered (unless `register: false`) with every line idle.
 When the scenario ends, passed or failed, its calls are hung up.
 
@@ -88,6 +112,7 @@ the action's main argument (shown first below). `line` is 1-based. Without it, a
 | `auto_answer` / `early_media` | **on** | Switch the phone's setting (put back after the run) |
 | `press_key` | **key**, module | Emulated phone: press a key (BLF/presence/speed dial dial out; a ringing BLF key with `pickup` picks up; a line key answers or resumes; DND toggles) |
 | `dnd` | **on** | Emulated phone: do-not-disturb (calls get 486); turned off after the run |
+| `provision` | | Provisioned phone: fetch the files again and restart with them (check with `expect_provisioned`) |
 
 ### Expectations
 
@@ -113,11 +138,14 @@ Each waits up to `within` (default in brackets) for the condition, then fails wi
 | `expect_subscription` (10s) | **event**, target, status, within | a SUBSCRIBE (`dialog`, `presence`, `message-summary`) is `active` (or the given status) |
 | `expect_check_sync` (10s) | **action**, count, within | the PBX sent check-sync (`count` times, default 1); action `fetch`, `fetch+reboot`, `reboot`, `re-register` |
 | `expect_intercom` (5s) | within, line | a line was answered automatically as an intercom call |
+| `expect_provisioned` (30s) | **status**, file, max_warnings, within | the last provisioning run: `usable` (default: `ok` or `warnings`), `ok`, `warnings` or `failed`; `file` was fetched; at most `max_warnings` warnings |
 
 ## svst-cli
 
 ```
 svst-cli run [flags] FILE|DIR...    exit 0 all passed, 1 a scenario failed, 2 usage / invalid files
+svst-cli provision -model ID (-url URL | -file F... | -dhcp 66=URL) [-mac M] [-show] [-v] [-json]
+                                    fetch and check a model's provisioning files; exit 1 if not usable
 svst-cli check FILE|DIR...          validate only
 svst-cli actions
 ```

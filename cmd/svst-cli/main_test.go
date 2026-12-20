@@ -61,3 +61,20 @@ func TestRunSetupErrorReports(t *testing.T) {
 		t.Errorf("filter matching nothing: %d", code)
 	}
 }
+
+func TestProvision(t *testing.T) {
+	if code, out := cli(t, "provision", "-models"); code != exitOK || !strings.Contains(out, "yealink-t28p") {
+		t.Fatalf("models: %d %s", code, out)
+	}
+	td := "../../internal/provision/testdata/ast/"
+	code, out := cli(t, "provision", "-model", "yealink-t28p", "-file", td+"y000000000000.cfg", "-file", td+"001565a0000d.cfg")
+	if code != exitOK || !strings.Contains(out, "1005@127.0.0.1:5060") || !strings.Contains(out, "result: usable") || strings.Contains(out, "lab-1005") {
+		t.Fatalf("file import: %d\n%s", code, out)
+	}
+	if code, out := cli(t, "provision", "-model", "yealink-t28p", "-url", "file:///nonexistent/"); code != exitFailed || !strings.Contains(out, "NOT usable") {
+		t.Fatalf("missing: %d\n%s", code, out)
+	}
+	if code, _ := cli(t, "provision", "-model", "nope", "-url", "x"); code != exitUsage {
+		t.Errorf("bad model: %d", code)
+	}
+}

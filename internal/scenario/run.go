@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -43,6 +44,7 @@ type Host interface {
 type EmulatedHost interface {
 	PressKey(id string, module, index int) (int, error)
 	SetDND(id string, on bool) error
+	ProvisionNow(id string) error
 }
 
 // Status of a scenario or step.
@@ -156,8 +158,47 @@ func (r *runner) logf(f string, a ...any) {
 	r.mu.Unlock()
 }
 
+// envRe matches ${env.NAME} and ${env.NAME:-default} (the only variables known before
+// the phones exist).
+var envRe = regexp.MustCompile(`\$\{env\.([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}`)
+
+func expandEnv(v string) string {
+	return envRe.ReplaceAllStringFunc(v, func(m string) string {
+		x := envRe.FindStringSubmatch(m)
+		if val := os.Getenv(x[1]); val != "" {
+			return val
+		}
+		return x[2]
+	})
+}
+
+// setupRefs fills ${env.NAME} into inline phones' provisioning settings.
+func setupRefs(refs []PhoneRef) []PhoneRef {
+	out := make([]PhoneRef, len(refs))
+	for i, r := range refs {
+		out[i] = r
+		if r.Slot == nil || r.Slot.Setup == "" {
+			continue
+		}
+		s := *r.Slot
+		pv := s.Provisioning
+		pv.URL = expandEnv(pv.URL)
+		pv.DHCPOptions = slices.Clone(pv.DHCPOptions)
+		for j := range pv.DHCPOptions {
+			pv.DHCPOptions[j].Value = expandEnv(pv.DHCPOptions[j].Value)
+		}
+		pv.Files = slices.Clone(pv.Files)
+		for j := range pv.Files {
+			pv.Files[j] = expandEnv(pv.Files[j])
+		}
+		s.Provisioning = pv
+		out[i].Slot = &s
+	}
+	return out
+}
+
 func (r *runner) run(ctx context.Context) {
-	ids, cleanup, err := r.h.Setup(r.sc.Phones)
+	ids, cleanup, err := r.h.Setup(setupRefs(r.sc.Phones))
 	if cleanup != nil {
 		defer cleanup()
 	}
@@ -549,6 +590,16 @@ func (r *runner) act(st Step, alias string) (string, error) {
 			return "", r.h.SetAutoAnswer(id, on)
 		}
 		return "", r.h.SetEarlyMedia(id, on)
+	case "provision":
+		eh, ok := r.h.(EmulatedHost)
+		if !ok {
+			return "", fmt.Errorf("provision: this runner has no emulated phones")
+		}
+		// Errors show in expect_provisioned (a failed fetch may be what the test wants).
+		if err := eh.ProvisionNow(id); err != nil {
+			return err.Error(), nil
+		}
+		return "", nil
 	case "press_key", "dnd":
 		eh, ok := r.h.(EmulatedHost)
 		if !ok {
@@ -868,6 +919,36 @@ func (r *runner) checkFor(st Step, alias string) (check, error) {
 				return false, "no check-sync NOTIFY"
 			}
 			return c.Count >= n && (action == "" || c.Action == action), fmt.Sprintf("%d check-sync, last %q → %s", c.Count, c.Event, c.Action)
+		}), nil
+	case "expect_provisioned":
+		status, file := str("status", "usable"), str("file", "")
+		maxWarn, _ := strconv.Atoi(str("max_warnings", "-1"))
+		return emulated(func(e *phone.Emulation) (bool, string) {
+			pv := e.Provision
+			if pv == nil {
+				return false, "not provisioned"
+			}
+			warns := 0
+			for _, n := range pv.Warnings {
+				if n.Level == "warn" {
+					warns++
+				}
+			}
+			what := fmt.Sprintf("%s from %s, %d file(s), %d account(s), %d key(s), %d warning(s)%s", pv.Status, pv.Source, len(pv.Files), pv.Accounts, pv.Keys, warns, suffix(pv.Error))
+			ok := pv.Status == status || status == "usable" && (pv.Status == "ok" || pv.Status == "warnings")
+			if maxWarn >= 0 && warns > maxWarn {
+				ok = false
+			}
+			if file != "" {
+				got := false
+				for _, f := range pv.Files {
+					got = got || f.Status == "ok" && f.Name == file
+				}
+				if !got {
+					ok, what = false, what+", "+file+" not fetched"
+				}
+			}
+			return ok, what
 		}), nil
 	case "expect_intercom":
 		base := statusIs(phone.LineConnected, true)

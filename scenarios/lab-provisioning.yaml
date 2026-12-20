@@ -1,0 +1,46 @@
+# Provisioned emulated phones: they fetch their model's files from the lab's provisioning
+# server (lab/provd: TFTP 6969, HTTP 8780, HTTPS 8781, FTP 2121; files under /ast/ and
+# /fs/) or from Asterisk's own res_phoneprov, then register with what the files say.
+# The MACs are the lab devices' (lab/provd/devices.yaml).
+name: Yealink T28P provisioned over HTTP (Asterisk)
+phones:
+  desk:
+    model: yealink-t28p
+    mac: "00:15:65:a0:00:0d"
+    provisioning: http://${env.LAB_BIND_IP:-127.0.0.1}:8780/ast/
+  b: { profile: lab-ast-udp, account: lab-1006, auto_answer: true }
+steps:
+  - desk.expect_provisioned: { status: ok, file: 001565a0000d.cfg }
+  - desk.expect_key: { key: 7, lamp: idle }       # BLF on 1006, from the file
+  - desk.press_key: 7                             # dials 1006
+  - b.expect_connected
+  - desk.expect_audio: { from: b }
+  - desk.expect_key: { key: 7, lamp: busy }
+  - desk.hangup
+---
+name: Grandstream GXP2120 via simulated DHCP option 66 (FreeSWITCH)
+phones:
+  desk:
+    model: grandstream-gxp2120
+    mac: "00:0b:82:f0:00:06"
+    provisioning:
+      dhcp: { 66: "tftp://${env.LAB_BIND_IP:-127.0.0.1}:6969/fs/" }
+  b: { profile: lab-fs-udp, account: lab-1006 }
+steps:
+  - desk.expect_provisioned: { status: ok, max_warnings: 0 }
+  - desk.expect_key: { key: 7, lamp: idle }
+  - b.dial: "81005"                               # intercom: auto-answered
+  - desk.expect_intercom
+  - b.expect_audio: { from: desk }
+  - b.hangup
+---
+name: Polycom IP 331 from Asterisk res_phoneprov
+phones:
+  desk:
+    model: polycom-ip331
+    mac: "00:04:f2:ab:00:09"
+    provisioning: http://${env.LAB_BIND_IP:-127.0.0.1}:8088/phoneprov/
+steps:
+  # Asterisk's stock template asks for DNS NAPTR, which the emulation doesn't do.
+  - desk.expect_provisioned: { status: warnings, file: sip.cfg }
+  - desk.expect_registered

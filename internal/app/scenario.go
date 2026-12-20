@@ -40,6 +40,7 @@ func (h ScenarioHost) Setup(refs []scenario.PhoneRef) ([]string, func(), error) 
 	ids := make([]string, len(refs))
 	used := map[string]string{}    // slot ID -> alias
 	inlineAcc := map[string]bool{} // accounts the inline phones register
+	var secrets []string           // provisioning passwords of inline phones
 	for i, r := range refs {
 		if r.Slot == nil {
 			idx := slices.IndexFunc(orig, func(s config.PhoneSlot) bool { return s.ID == r.Phone || s.Name == r.Phone })
@@ -57,10 +58,11 @@ func (h ScenarioHost) Setup(refs []scenario.PhoneRef) ([]string, func(), error) 
 			}
 			continue
 		}
-		if _, ok := m.store.Profile(r.Slot.ProfileID); !ok {
+		prov := r.Slot.Setup == config.SetupProvisioned
+		if _, ok := m.store.Profile(r.Slot.ProfileID); !ok && !(prov && r.Slot.ProfileID == "") {
 			return nil, nil, fmt.Errorf("phone %s: no profile %q", r.Alias, r.Slot.ProfileID)
 		}
-		if _, ok := m.store.Account(r.Slot.AccountID); !ok {
+		if _, ok := m.store.Account(r.Slot.AccountID); !ok && !prov {
 			return nil, nil, fmt.Errorf("phone %s: no account %q", r.Alias, r.Slot.AccountID)
 		}
 		s := *r.Slot
@@ -72,6 +74,12 @@ func (h ScenarioHost) Setup(refs []scenario.PhoneRef) ([]string, func(), error) 
 				return nil, nil, fmt.Errorf("phone %s: %w", r.Alias, err)
 			}
 		}
+		if prov && r.ProvPassword != "" {
+			if err := m.SetProvisioningPassword(s.ID, r.ProvPassword); err != nil {
+				return nil, nil, fmt.Errorf("phone %s: %w", r.Alias, err)
+			}
+			secrets = append(secrets, config.ProvisioningSecretID(s.ID))
+		}
 		ids[i] = s.ID
 		slots = append(slots, s)
 	}
@@ -81,6 +89,9 @@ func (h ScenarioHost) Setup(refs []scenario.PhoneRef) ([]string, func(), error) 
 	m.sync(true, true)
 	m.configChanged()
 	cleanup := func() {
+		for _, k := range secrets {
+			_ = m.store.Secrets().Delete(k)
+		}
 		// Put back the workspace and the named phones' switches (a step may change them).
 		for _, s := range orig {
 			if p, err := m.phone(s.ID); err == nil {
@@ -113,6 +124,12 @@ func (h ScenarioHost) Setup(refs []scenario.PhoneRef) ([]string, func(), error) 
 		m.configChanged()
 	}
 	return ids, cleanup, nil
+}
+
+// ProvisionNow fetches a provisioned phone's files again (scenario step provision).
+func (h ScenarioHost) ProvisionNow(id string) error {
+	_, err := h.Manager.Provision(id)
+	return err
 }
 
 // SIPMessages returns the messages of the given phones logged at or after since

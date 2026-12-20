@@ -54,6 +54,8 @@ type PhoneRef struct {
 	Phone    string            // workspace phone name or ID ("" for inline)
 	Slot     *config.PhoneSlot // inline phone: profile, account, lines, flags
 	Register bool              // wait for registration before the steps (default true)
+	// ProvPassword is an inline provisioned phone's server password (memory only).
+	ProvPassword string
 }
 
 // Step is one `- target.action: args` item.
@@ -148,6 +150,8 @@ var specs = map[string]spec{
 	"expect_subscription": {expect: true, within: 10 * time.Second, primary: "event", args: args("event", argSpec{kind: kEnum, enum: []string{"dialog", "presence", "message-summary"}}, "target", str, "status", argSpec{kind: kEnum, enum: []string{"active", "pending", "failed", "terminated"}}, "within", within)},
 	"expect_check_sync":   {expect: true, within: 10 * time.Second, primary: "action", args: args("action", argSpec{kind: kEnum, enum: []string{"fetch", "fetch+reboot", "reboot", "re-register"}}, "count", argSpec{kind: kInt}, "within", within)},
 	"expect_intercom":     {expect: true, within: 5 * time.Second, args: args("within", within, "line", line)},
+	"provision":           {},
+	"expect_provisioned":  {expect: true, within: 30 * time.Second, primary: "status", args: args("status", argSpec{kind: kEnum, enum: []string{"usable", "ok", "warnings", "failed"}}, "file", str, "max_warnings", argSpec{kind: kInt}, "within", within)},
 }
 
 var lamps = []string{"off", "idle", "ringing", "busy", "held", "offline", "on", "error"}
@@ -413,15 +417,20 @@ func (p *parser) phones(sc *Scenario, n *yaml.Node) {
 					slot.BLFList = fv.Value
 				case "keys":
 					slot.Keys = p.keys(alias, fv)
+				case "provisioning":
+					slot.Setup = config.SetupProvisioned
+					slot.Provisioning, ref.ProvPassword = p.provisioning(alias, fv)
 				default:
-					p.fail(fk, "phone %s: unknown key %q (phone, name, profile, account, lines, auto_answer, early_media, register, model, mac, module_type, modules, keys, blf_list)", alias, fk.Value)
+					p.fail(fk, "phone %s: unknown key %q (phone, name, profile, account, lines, auto_answer, early_media, register, model, mac, module_type, modules, keys, blf_list, provisioning)", alias, fk.Value)
 				}
 			}
 			switch {
 			case ref.Phone != "" && (slot.ProfileID != "" || slot.AccountID != ""):
 				p.fail(v, "phone %s: give either phone (a workspace phone) or profile + account", alias)
-			case ref.Phone == "" && (slot.ProfileID == "" || slot.AccountID == ""):
-				p.fail(v, "phone %s: an inline phone needs profile and account", alias)
+			case ref.Phone == "" && slot.Setup == config.SetupProvisioned && slot.Model == "":
+				p.fail(v, "phone %s: provisioning needs a model", alias)
+			case ref.Phone == "" && slot.Setup != config.SetupProvisioned && (slot.ProfileID == "" || slot.AccountID == ""):
+				p.fail(v, "phone %s: an inline phone needs profile and account (or a model with provisioning)", alias)
 			case ref.Phone == "":
 				ref.Slot = &slot
 			}
@@ -430,6 +439,84 @@ func (p *parser) phones(sc *Scenario, n *yaml.Node) {
 		}
 		sc.Phones = append(sc.Phones, ref)
 	}
+}
+
+// provisioning reads an inline phone's provisioning: { url: ... } or
+// { dhcp: { 66: "http://host/" } } (simulated DHCP options), or { files: [...] }, with
+// user, password (memory only), ca_file, client_cert, client_key, insecure, overrides.
+func (p *parser) provisioning(alias string, n *yaml.Node) (config.Provisioning, string) {
+	var pv config.Provisioning
+	var password string
+	if n.Kind == yaml.ScalarNode {
+		pv.URL = n.Value
+		return pv, ""
+	}
+	if n.Kind != yaml.MappingNode {
+		p.fail(n, "phone %s: provisioning: want a URL or a mapping", alias)
+		return pv, ""
+	}
+	for j := 0; j+1 < len(n.Content); j += 2 {
+		k, v := n.Content[j], n.Content[j+1]
+		switch k.Value {
+		case "url":
+			pv.URL = v.Value
+		case "discovery":
+			pv.Discovery = config.Discovery(v.Value)
+		case "dhcp":
+			pv.Discovery = config.DiscoverSimulated
+			if v.Kind != yaml.MappingNode {
+				p.fail(v, "dhcp: want { 66: value, ... }")
+				continue
+			}
+			for i := 0; i+1 < len(v.Content); i += 2 {
+				code, err := strconv.Atoi(v.Content[i].Value)
+				if err != nil || code < 1 || code > 254 {
+					p.fail(v.Content[i], "dhcp: option code 1 to 254")
+				}
+				pv.DHCPOptions = append(pv.DHCPOptions, config.DHCPOption{Code: code, Value: v.Content[i+1].Value})
+			}
+		case "files":
+			pv.Discovery = config.DiscoverFile
+			if v.Kind == yaml.ScalarNode {
+				pv.Files = []string{v.Value}
+			}
+			for _, f := range v.Content {
+				pv.Files = append(pv.Files, f.Value)
+			}
+		case "interface":
+			pv.Interface = v.Value
+		case "user":
+			pv.User = v.Value
+		case "password":
+			password = v.Value
+		case "ca_file":
+			pv.CAFile = v.Value
+		case "client_cert":
+			pv.ClientCert = v.Value
+		case "client_key":
+			pv.ClientKey = v.Value
+		case "insecure":
+			b, err := strconv.ParseBool(v.Value)
+			if err != nil {
+				p.fail(v, "insecure: want true or false")
+			}
+			pv.Insecure = b
+		case "overrides":
+			if v.Kind != yaml.MappingNode {
+				p.fail(v, "overrides: want { setting: value, ... }")
+				continue
+			}
+			for i := 0; i+1 < len(v.Content); i += 2 {
+				pv.Overrides = append(pv.Overrides, config.Setting{Key: v.Content[i].Value, Value: v.Content[i+1].Value})
+			}
+		default:
+			p.fail(k, "phone %s: provisioning: unknown key %q (url, dhcp, files, discovery, interface, user, password, ca_file, client_cert, client_key, insecure, overrides)", alias, k.Value)
+		}
+	}
+	if err := pv.Validate(); err != nil {
+		p.fail(n, "phone %s: %v", alias, err)
+	}
+	return pv, password
 }
 
 // keys reads an inline phone's keys: a list of { key: 7, kind: blf, value: "1002",

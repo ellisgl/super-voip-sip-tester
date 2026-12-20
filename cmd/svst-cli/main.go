@@ -3,6 +3,7 @@
 //	svst-cli run [flags] FILE|DIR...    run scenarios (exit 1 if any fails)
 //	svst-cli check FILE|DIR...          parse and validate only
 //	svst-cli actions                    list the step actions
+//	svst-cli provision [flags]          fetch and check an emulated phone's provisioning files
 //
 // By default it uses a private copy of the app's config folder, so runs never change
 // your settings. With --lab, or when there is no config yet, it starts from the lab
@@ -51,6 +52,7 @@ Usage:
   svst-cli run [flags] FILE|DIR...   run scenarios; exit 1 if any fails
   svst-cli check FILE|DIR...         validate scenario files
   svst-cli actions                   list step actions
+  svst-cli provision [flags]         fetch and check a phone model's provisioning files
   svst-cli version
 
 Run "svst-cli run -h" for the run flags.
@@ -67,6 +69,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdRun(args[1:], stdout, stderr)
 	case "check":
 		return cmdCheck(args[1:], stdout, stderr)
+	case "provision":
+		return cmdProvision(args[1:], stdout, stderr)
 	case "actions":
 		for _, a := range scenario.Actions() {
 			fmt.Fprintln(stdout, a)

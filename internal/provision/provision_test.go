@@ -269,3 +269,11 @@ func TestProfile(t *testing.T) {
 		t.Errorf("%+v %+v %q %v", p, a, pw, err)
 	}
 }
+
+func TestImportFiles(t *testing.T) {
+	r := Run(context.Background(), Request{Model: model(t, "cisco-7960"), MAC: "000d28a00002", Prov: config.Provisioning{
+		Discovery: config.DiscoverFile, Files: []string{"testdata/ast/SIPDefault.cnf", "testdata/ast/SIP000D28A00002.cnf"}}})
+	if !r.OK() || len(r.Accounts) != 2 || r.Source != "imported files" {
+		t.Fatalf("accounts %+v notes %v", r.Accounts, r.Notes)
+	}
+}

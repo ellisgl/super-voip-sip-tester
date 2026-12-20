@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/EllisGL/super-voip-sip-tester/internal/config"
 	"github.com/EllisGL/super-voip-sip-tester/internal/phone"
 )
 
@@ -366,5 +367,33 @@ steps:
 	}
 	if _, err := Parse([]byte("phones: { a: A }\nsteps: [ { a.expect_key: { lamp: busy } } ]\n"), ""); err == nil {
 		t.Error("expect_key without key: no error")
+	}
+}
+
+func TestParseProvisioned(t *testing.T) {
+	scs, err := Parse([]byte(`name: p
+phones:
+  d:
+    model: yealink-t28p
+    provisioning:
+      dhcp: { 66: "http://${env.X:-10.0.0.1}/" }
+      password: secret
+steps:
+  - d.expect_provisioned: { status: ok, file: a.cfg }
+  - d.provision
+`), "p.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := scs[0].Phones[0]
+	if r.Slot.Setup != config.SetupProvisioned || r.ProvPassword != "secret" || len(r.Slot.Provisioning.DHCPOptions) != 1 {
+		t.Fatalf("%+v", r)
+	}
+	t.Setenv("X", "")
+	if got := setupRefs(scs[0].Phones)[0].Slot.Provisioning.DHCPOptions[0].Value; got != "http://10.0.0.1/" {
+		t.Errorf("expanded %q", got)
+	}
+	if _, err := Parse([]byte("name: q\nphones:\n  d: { provisioning: http://h/ }\nsteps: [d.provision]\n"), "q.yaml"); err == nil || !strings.Contains(err.Error(), "needs a model") {
+		t.Errorf("no model: %v", err)
 	}
 }

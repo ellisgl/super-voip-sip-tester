@@ -65,7 +65,15 @@ func Run(ctx context.Context, req Request) *Result {
 			return r
 		}
 		r.Source = "imported files"
-		base = (&url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Dir(req.Prov.Files[0])) + "/"}).String()
+		files := make([]string, len(req.Prov.Files))
+		for i, f := range req.Prov.Files {
+			if abs, err := filepath.Abs(f); err == nil {
+				f = abs
+			}
+			files[i] = f
+		}
+		req.Prov.Files = files
+		base = fileURL(filepath.Dir(files[0])) + "/"
 	default:
 		disc := req.Discover
 		if disc == nil {
@@ -123,7 +131,7 @@ func Run(ctx context.Context, req Request) *Result {
 
 	if req.Prov.Discovery == config.DiscoverFile {
 		for _, p := range req.Prov.Files {
-			u := (&url.URL{Scheme: "file", Path: filepath.ToSlash(p)}).String()
+			u := fileURL(p)
 			if b, ok := get(filepath.Base(p), u, false); ok {
 				apply(filepath.Base(p), b)
 			}
@@ -199,6 +207,15 @@ func Run(ctx context.Context, req Request) *Result {
 		r.logf("account %d: %s@%s:%d %s, %d keys, %d warnings", a.Index, a.User, a.Server, a.Port, orUDP(a.Transport), len(r.Keys), r.Count("warn"))
 	}
 	return r
+}
+
+// fileURL makes a file:// URL of an absolute path (C:\x → file:///C:/x).
+func fileURL(p string) string {
+	p = filepath.ToSlash(p)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return (&url.URL{Scheme: "file", Path: p}).String()
 }
 
 func orUDP(t string) string {

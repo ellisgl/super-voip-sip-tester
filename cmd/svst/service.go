@@ -187,7 +187,9 @@ func (s *PhoneService) Provision(id string) error {
 }
 
 // ProvisionFile returns a file from the phone's last provisioning run.
-func (s *PhoneService) ProvisionFile(id, name string) (string, error) { return s.m.ProvisionFile(id, name) }
+func (s *PhoneService) ProvisionFile(id, name string) (string, error) {
+	return s.m.ProvisionFile(id, name)
+}
 
 // CopyToManual turns a provisioned phone into a manual one (saved profile, account, keys).
 func (s *PhoneService) CopyToManual(id string) error { return s.m.CopyToManual(id) }

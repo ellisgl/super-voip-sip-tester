@@ -174,13 +174,16 @@ func (p Provisioning) Validate() error {
 // ValidateProvisioningURL checks a provisioning server URL.
 func ValidateProvisioningURL(raw string) error {
 	u, err := url.Parse(strings.TrimSpace(raw))
+	if err == nil && u.Scheme == "file" && u.Path != "" {
+		return nil // a local folder (file:///path/to/dir/)
+	}
 	if err != nil || u.Host == "" {
 		return fmt.Errorf("provisioning URL %q: expected scheme://host[:port]/path", raw)
 	}
 	switch u.Scheme {
 	case "tftp", "http", "https", "ftp":
 	default:
-		return fmt.Errorf("provisioning URL %q: scheme must be tftp, http, https or ftp", raw)
+		return fmt.Errorf("provisioning URL %q: scheme must be tftp, http, https, ftp or file", raw)
 	}
 	if p := u.Port(); p != "" {
 		if n, err := strconv.Atoi(p); err != nil || n < 1 || n > 65535 {
