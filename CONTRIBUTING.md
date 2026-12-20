@@ -46,7 +46,7 @@ make PUREGO=1   # no cgo: no Opus, no audio devices (experimental Wails backend)
 
 ```bash
 make test        # Go unit tests, vet, gofmt, tsc, bun test, scenario validation (no lab needed)
-make -C lab up   # start the lab (the first run builds Asterisk: about 12 minutes)
+make -C lab up   # start the lab (the first run builds Asterisk: about 12 minutes; see docs/lab.md)
 make lab-test    # Go integration tests against the lab, with -race
 make scenarios   # the example scenarios through svst-cli; reports in bin/reports/
 make ui-test     # the real UI in Wails server mode, clicked through by headless Chromium

@@ -1,0 +1,251 @@
+# Using the test lab
+
+The repository comes with a small telephone lab: **Asterisk** and **FreeSWITCH** in Docker,
+with every SIP transport turned on (UDP, TCP, TLS, WS, WSS), plain RTP, SDES-SRTP and
+WebRTC media, a set of test extensions, and echo, tone, DTMF and hold-music numbers.
+
+Use it to try Super VoIP SIP Tester without a real PBX, to learn what a working call looks
+like before you test your own system, or to develop the app. The app comes ready to use
+with it: the first time it starts, it creates two phones that register to the lab.
+
+This page is the walkthrough. [`lab/README.md`](../lab/README.md) is the reference:
+versions, every endpoint and extension, what was verified, and lab quirks.
+
+> The lab is for testing on your own machine or network. Every password is public
+> (`lab-<extension>`), and the lab is not hardened. Don't expose it to the internet.
+> Nothing in `lab/` is part of the app's packages. The lab images build in G.729 and
+> Digium's Opus module; their licenses are not the app's.
+
+## What you need
+
+- **Linux**, with Docker Engine and the Compose plugin (`docker compose version` works).
+  The containers use host networking, which is what keeps SIP and RTP addresses simple.
+  On macOS or Windows, run the lab on a Linux machine or VM and connect to it over the
+  network (see [Lab on another machine](#lab-on-another-machine)).
+- `make`, `openssl` (for the certificates) and `python3` (for the `smoke` test).
+- A clone of the repository: `git clone https://github.com/ellisgl/super-voip-sip-tester`.
+- About 4 GB of disk space for the two PBX images (about 9 GB with the test-client images),
+  and internet access for the first build.
+- Nothing else listening on the [lab ports](#ports) (another PBX or softphone on 5060, for
+  example).
+
+## Quick start
+
+Run these from the repository root:
+
+```bash
+make -C lab up       # first run: makes certificates and builds Asterisk (about 12 minutes)
+make -C lab smoke    # optional: registers over every transport on both PBXs (seconds)
+```
+
+`up` waits until both PBXs are healthy, then prints their transports. Example:
+
+```
+== Asterisk transports
+Transport:  transport-tcp             tcp      0      0  127.0.0.1:5060
+Transport:  transport-tls             tls      0      0  127.0.0.1:5061
+Transport:  transport-udp             udp      0      0  127.0.0.1:5060
+...
+== Asterisk HTTP (WS/WSS)
+Server Enabled and Bound to 127.0.0.1:8088
+HTTPS Server Enabled and Bound to 127.0.0.1:8089
+== FreeSWITCH profile
+BIND-URL         	sip:mod_sofia@127.0.0.1:5090;transport=udp,tcp
+TLS-BIND-URL     	sips:mod_sofia@127.0.0.1:5091;transport=tls
+...
+```
+
+Later runs of `up` start in a few seconds. The lab keeps running (and restarts with Docker)
+until you stop it with `make -C lab down`.
+
+## Your first call
+
+1. Start the app. On the first start it makes a workspace with two phones:
+   *Phone 1* (extension 1001) and *Phone 2* (1002, auto-answer), both on **Lab Asterisk · UDP**.
+   Both badges should turn to *Registered*.
+2. On Phone 1, click the **Phone 2** quick-dial button (or type `1002` and press **Call**).
+3. Phone 2 answers by itself. Within a second or two, both cards should show:
+   - `Rx: hearing Phone 2 L1 ✓` on Phone 1 and `Rx: hearing Phone 1 L1 ✓` on Phone 2
+   - `Tx: heard by …` on both
+
+   That is a two-way audio check passing through the PBX.
+4. Click **Hang up**.
+
+If you already used the app and changed the workspace, add the phones yourself:
+**＋ Add phone**, then in ⚙ pick a **Lab …** connection profile and a **Lab 1001 (plain)**,
+**Lab 1002 (plain)**… account.
+
+## Things to try
+
+Pick profiles and accounts in each phone's ⚙ settings. All the lab presets start with
+**Lab**, and they are read-only: use **Save as new** to make a copy you can change.
+
+### Every transport and media type
+
+| Profile | Use with accounts | What it tests |
+|---|---|---|
+| Lab Asterisk / FreeSWITCH · UDP | 1001–1008 | Plain SIP over UDP, RTP |
+| Lab … · TCP | 1001–1008 | SIP over TCP |
+| Lab … · TLS + SRTP | 2001–2008 | SIP over TLS, SDES-SRTP media, certificate check against the lab CA |
+| Lab … · WS WebRTC | 3001–3008 | SIP over WebSocket, DTLS-SRTP + ICE |
+| Lab … · WSS WebRTC | 3001–3008 | The same over secure WebSocket |
+| Lab Asterisk · UDP IPv6 | 1001–1008 | IPv6 (`[::1]:5060`) |
+| Lab Asterisk · TLS client certificate | 1001–1008 | TLS where the server requires a client certificate (mutual TLS) |
+| any | Lab 1008 (wrong password) | A registration that must fail with 401/403 |
+
+The two PBXs bridge between media types, so mixed calls work too. For example, a UDP phone
+on 1001 can call a WebRTC phone on 3001.
+
+### Service numbers
+
+Dial these from any lab phone, on either PBX:
+
+| Number | What you get | What the card shows |
+|---|---|---|
+| `9196` | Echo test | `Rx: own beacon (echo) ↺` |
+| `9197` | A steady 1004 Hz tone | `Rx: audio, but no test beacon ⚠` (audio arrives; it just isn't a beacon) |
+| `9198` | DTMF readback: key in digits, end with `#`, and the PBX sends them back | The received digits in 📊 |
+| `9199` | Hold music | `Rx: audio, but no test beacon ⚠` |
+
+### Codecs, features and scenarios
+
+- **Codecs:** both PBXs offer Opus, G.722, G.711 μ-law/A-law and G.729. Change a profile's
+  codec order to force one, or **re-INVITE** to another codec from the 📊 panel during a call.
+- **Hold, transfer, conference (Join):** see [Call features](user-guide.md#call-features).
+- **SIP log (☰):** every message of every call, exportable as `.pcap` for Wireshark.
+- **Scenarios:** **▶ Scenarios** lists the lab examples (registration, calls, DTMF,
+  features). Run them in the app, or headless:
+
+  ```bash
+  make cli
+  bin/svst-cli run --lab scenarios/
+  ```
+
+### TLS and WSS with an installed app
+
+The TLS and WSS presets check the server certificate against `lab/certs/ca.crt`, and the
+client-certificate preset also uses `lab/certs/client.crt` and `client.key`. The app looks
+for this relative path in the current folder, next to the program, and in your
+[config folder](user-guide.md#concepts). When the app runs from the repository (`make run`)
+it finds the files. An installed app does not, so copy them into the config folder once:
+
+```bash
+mkdir -p ~/.config/super-voip-sip-tester/lab/certs        # Linux; see the guide for macOS/Windows
+cp lab/certs/{ca.crt,client.crt,client.key} ~/.config/super-voip-sip-tester/lab/certs/
+```
+
+Copy them again after `make -C lab certs FORCE=1` or `make -C lab reset`, which make new
+certificates.
+
+To see a certificate failure on purpose, use a copy of a TLS profile with the CA file
+cleared: the connection must fail.
+
+## Lab on another machine
+
+To reach the lab from other computers (the app on a Mac or Windows PC, or a desk phone),
+run it on a Linux machine and bind it to that machine's LAN address:
+
+1. On the lab machine, create `lab/.env` from the example and set the address:
+
+   ```bash
+   cp lab/.env.example lab/.env
+   # edit lab/.env:  LAB_BIND_IP=192.168.1.50   (the lab machine's IP, not 0.0.0.0)
+   make -C lab certs FORCE=1     # new server certificate that includes that IP
+   make -C lab restart
+   ```
+
+2. Open the [lab ports](#ports) in the lab machine's firewall, including both RTP ranges.
+3. On the other computer, in the app: make a copy of each lab profile you want
+   (**Save as new**) and change its server from `127.0.0.1` to the lab IP. For TLS and WSS,
+   copy `lab/certs/ca.crt` (and the client certificate files, if you use them) from the lab
+   machine and point the profile's CA file at the copy.
+
+`LAB_BIND_IP` is both where the PBXs listen and the address they put in SIP Contact
+headers and SDP, which is why `0.0.0.0` doesn't work.
+
+## Settings (`lab/.env`)
+
+Copy `lab/.env.example` to `lab/.env` and change what you need. Run `make -C lab restart`
+afterwards.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LAB_BIND_IP` | `127.0.0.1` | Address to listen on and advertise. Run `make -C lab certs FORCE=1` after changing it |
+| `LAB_BIND_IP6` | `::1` | IPv6 address. It is built into the Asterisk image: rebuild after changing it |
+| `LAB_HOSTNAME` | `pbx.lab.local` | Extra name in the server certificate |
+| `ASTERISK_VERSION` | `24-current` | `24-current`, `22-current`, `20-current` or an exact release such as `20.22.0`. Changing it rebuilds Asterisk |
+| `WITH_G729` | `1` | Build G.729 into Asterisk (`0` to leave it out) |
+| `FREESWITCH_IMAGE` | `ghcr.io/patrickbaus/freeswitch-docker:1.11.5` | FreeSWITCH base image |
+| `BARESIP_VERSION` | `v4.14.0` | baresip version for the `calltest` client |
+
+## Ports
+
+| | Asterisk | FreeSWITCH |
+|---|---|---|
+| SIP UDP and TCP | 5060 | 5090 |
+| SIP TLS | 5061 (and 5063 with client certificate) | 5091 |
+| SIP WS / WSS | 8088 / 8089 (path `/ws`) | 5066 / 7443 |
+| RTP (UDP) | 10000–10999 | 20000–20999 |
+
+AMI (5038) and FreeSWITCH's event socket (8021) are also open, for lab use.
+
+## Watching what happens
+
+```bash
+make -C lab logs       # follow both PBXs' logs
+make -C lab status     # transports and profile state
+make -C lab ast-cli    # Asterisk console;  type: pjsip set logger on
+make -C lab fs-cli     # FreeSWITCH console; type: sofia global siptrace on
+```
+
+The app's own ☰ SIP log shows the same messages from the phone's side.
+
+## Automated checks
+
+These test the lab itself and the app's SIP stack against it. They are mostly for
+development.
+
+```bash
+make -C lab test         # everything below (about 5 minutes)
+make -C lab smoke        # REGISTER over every transport on both PBXs
+make -C lab calltest     # calls between two baresip clients, with audio checks
+make -C lab webrtctest   # WebRTC calls between two headless Chromium pages (JsSIP)
+make -C lab probe        # the app's SIP stack: registrations and a call matrix (needs Go)
+make lab-test            # the Go integration tests and example scenarios, with -race
+```
+
+Pass options with `ARGS`, for example
+`make -C lab calltest ARGS='--only asterisk --filter opus -v'` or
+`make -C lab probe ARGS="-pbx freeswitch -filter webrtc -v"`.
+The first `calltest` and `webrtctest` runs build their client images.
+
+## Stopping, resetting, updating
+
+```bash
+make -C lab down         # stop the PBXs (images and certificates are kept)
+make -C lab reset        # stop everything and delete the certificates
+make -C lab build        # rebuild all images, e.g. after changing versions in .env
+```
+
+## Troubleshooting
+
+- **`address already in use` on `up`, or phones stay unregistered:** something else uses a
+  lab port. Find it with `sudo ss -lunpt | grep -E ':(5060|5061|5090|5091|8088|8089)\b'`.
+- **TLS or WSS phones fail but UDP works:** the app can't find `lab/certs/ca.crt` (see
+  [TLS and WSS with an installed app](#tls-and-wss-with-an-installed-app)), or the
+  certificates were made again after you copied them.
+- **Works locally, not from another machine:** `LAB_BIND_IP` is still `127.0.0.1`, the
+  certificates weren't made again after changing it, or the firewall blocks SIP or the
+  RTP ranges.
+- **Registered but `Rx: waiting for audio…`:** usually a firewall dropping RTP, or an app
+  profile whose bind address isn't reachable from the lab.
+- **FreeSWITCH IPv6 calls fail:** expected. FreeSWITCH registers IPv6 phones but can't
+  answer IPv6 calls; use Asterisk for IPv6 calls.
+- **Garbled audio on FreeSWITCH after several codec changes:** a FreeSWITCH problem with a
+  second re-INVITE that changes the sample rate. Switch between 8 kHz codecs there, or
+  use Asterisk.
+- **The Asterisk build fails while downloading:** the Asterisk download site may be busy;
+  run `make -C lab up` again, or set an exact `ASTERISK_VERSION`.
+
+More lab behaviours that also affect real PBXs are listed in
+[`lab/README.md`](../lab/README.md#lab-behaviors-worth-knowing-they-also-affect-the-app).

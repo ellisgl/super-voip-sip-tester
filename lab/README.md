@@ -6,6 +6,9 @@ is shipped with the app, and lab images may include GPL or closed modules such a
 
 Requires Linux with Docker. Every container uses **host networking**.
 
+New to the lab? Start with the walkthrough in [docs/lab.md](../docs/lab.md): first call, what to try,
+using the lab from another machine, and troubleshooting. This page is the reference.
+
 ```bash
 make -C lab up          # generate certs (first run), build Asterisk, start both PBXs, show status
 make -C lab test        # smoke + calltest + webrtctest + probe (about 5 minutes)
@@ -60,7 +63,7 @@ FreeSWITCH has an IPv6 profile (`internal-ipv6`) on `[::1]:5090` for UDP/TCP. `L
 sets the IPv6 address; the Asterisk entrypoint is baked into the image, so rebuild after changing it
 (`docker compose up -d --build`).
 
-Don't run these at the same time as `~/Projects/freepbx-learn` or `~/Projects/aams`, because the ports clash.
+Stop any other PBX or softphone that uses these ports before `make up`.
 
 ## Extensions (same on both PBXs)
 

@@ -67,6 +67,10 @@ Every package also includes `svst-cli`, the headless scenario runner.
 The [user guide](docs/user-guide.md) covers each panel, the audio check, DTMF,
 transfers, the SIP log, real audio and scenarios.
 
+No PBX to test against? The repository includes a Docker lab with Asterisk and FreeSWITCH
+(every transport, SRTP, WebRTC, echo and tone numbers), and the app's first-run phones are
+set up for it. See [Using the test lab](docs/lab.md).
+
 ## Scenarios and CI
 
 ```yaml
@@ -103,8 +107,8 @@ make test     # unit tests, vet, gofmt, TypeScript, scenario validation
 make PUREGO=1 # no cgo: no Opus and no audio devices
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains the layout, the Docker test lab (Asterisk +
-FreeSWITCH) and the integration and UI tests.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains the layout, the Docker [test lab](docs/lab.md)
+(Asterisk + FreeSWITCH) and the integration and UI tests.
 
 ## License
 

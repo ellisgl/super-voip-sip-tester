@@ -132,6 +132,7 @@ re-registering.
 - **Account:** user, auth user (when it differs), domain, display name and password.
 
 Built-in **lab presets** (`lab-…`) match the Docker test lab in `lab/` and are read-only.
+[Using the test lab](lab.md) explains how to start the lab and what to try with each preset.
 
 ## Real audio
 
