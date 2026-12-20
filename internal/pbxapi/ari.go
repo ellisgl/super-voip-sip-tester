@@ -60,14 +60,25 @@ func dialARI(ctx context.Context, c Config) (*ariClient, error) {
 	q := url.Values{"app": {c.App}, "subscribeAll": {"true"}}
 	dialer.Timeout = c.timeout()
 	dialer.Header = ws.HandshakeHeaderHTTP(http.Header{"Authorization": {a.auth()}})
-	conn, _, _, err := dialer.Dial(ctx, wsScheme+"://"+c.addr()+"/ari/events?"+q.Encode())
+	conn, br, _, err := dialer.Dial(ctx, wsScheme+"://"+c.addr()+"/ari/events?"+q.Encode())
 	if err != nil {
 		return nil, fmt.Errorf("ARI events: %w", err)
+	}
+	if br != nil { // frames that came with the handshake: read them first
+		conn = bufferedConn{Conn: conn, r: io.MultiReader(br, conn)}
 	}
 	a.ws = conn
 	go a.read()
 	return a, nil
 }
+
+// bufferedConn reads what the WebSocket handshake buffered before the connection.
+type bufferedConn struct {
+	net.Conn
+	r io.Reader
+}
+
+func (c bufferedConn) Read(p []byte) (int, error) { return c.r.Read(p) }
 
 func (a *ariClient) Kind() Kind { return ARI }
 

@@ -6,6 +6,9 @@
 import * as audio$0 from "../../internal/audio/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as pbxapi$0 from "../../internal/pbxapi/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as scenario$0 from "../../internal/scenario/models.js";
 
 /**
@@ -27,6 +30,35 @@ export interface AudioInfo {
      * default recordings folder
      */
     "recordDir": string;
+}
+
+/**
+ * PBXAnswer is a console command's answer. Refused is set (and Response empty) when a
+ * read-only connection didn't send the command: an answer, not an error.
+ */
+export interface PBXAnswer {
+    "ok": boolean;
+
+    /**
+     * the readable answer (CLI output, API result, JSON)
+     */
+    "text": string;
+
+    /**
+     * AMI: the response's own fields
+     */
+    "fields": { [_ in string]?: string } | null;
+
+    /**
+     * AMI list actions: the events that came with it
+     */
+    "events": pbxapi$0.Event[] | null;
+
+    /**
+     * ARI: the HTTP status
+     */
+    "status": number;
+    "refused": string;
 }
 
 /**

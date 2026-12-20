@@ -29,7 +29,8 @@ export type PhoneSlot = config.PhoneSlot;
 // Go slices can arrive as JSON null; these types and normalizers guarantee arrays.
 export type Profile = Omit<config.Profile, "codecs" | "iceServers"> & { codecs: string[]; iceServers: string[] };
 export type PhoneState = Omit<phone.State, "lines"> & { lines: Line[] };
-export type ConfigView = Omit<app.ConfigView, "profiles" | "accounts" | "workspace" | "workspaces" | "codecs" | "hasPassword"> & {
+export type ConfigView = Omit<app.ConfigView, "profiles" | "accounts" | "workspace" | "workspaces" | "codecs" | "hasPassword" | "pbx"> & {
+  pbx: app.PBXConnView[];
   profiles: Profile[];
   accounts: Account[];
   workspace: Omit<config.Workspace, "phones"> & { phones: PhoneSlot[] };
@@ -51,6 +52,7 @@ export function normConfig(c: app.ConfigView): ConfigView {
     workspaces: c.workspaces ?? [],
     codecs: c.codecs ?? [],
     hasPassword: (c.hasPassword ?? {}) as Record<string, boolean>,
+    pbx: c.pbx ?? [],
   };
 }
 
@@ -94,4 +96,25 @@ export function onScenarioRun(cb: (r: ScenarioRun) => void): () => void {
 export function errText(e: unknown): string {
   if (e && typeof e === "object" && "message" in e) return String((e as { message: unknown }).message);
   return String(e);
+}
+
+// ---- PBX console ----
+import type * as svstModels from "../bindings/github.com/EllisGL/super-voip-sip-tester/cmd/svst/models";
+import type * as pbxapi from "../bindings/github.com/EllisGL/super-voip-sip-tester/internal/pbxapi/models";
+export type PBXConn = config.PBXConn;
+export type PBXConnView = app.PBXConnView;
+export type PBXEvent = Omit<app.PBXEvent, "fields" | "phones"> & { fields: Record<string, string>; phones: string[] };
+export type PBXUpdate = Omit<app.PBXUpdate, "events"> & { events: PBXEvent[] };
+export type PBXResponse = svstModels.PBXAnswer;
+export type ARIViews = { channels: pbxapi.ARIChannel[]; bridges: pbxapi.ARIBridge[]; endpoints: pbxapi.ARIEndpoint[] };
+
+export function normPBXEvent(e: app.PBXEvent): PBXEvent {
+  return { ...e, fields: (e.fields ?? {}) as Record<string, string>, phones: e.phones ?? [] };
+}
+
+export function onPBX(cb: (u: PBXUpdate) => void): () => void {
+  return Events.On(Ev.Pbx, (e) => {
+    const u = e.data as app.PBXUpdate;
+    cb({ ...u, events: (u.events ?? []).map(normPBXEvent) });
+  });
 }

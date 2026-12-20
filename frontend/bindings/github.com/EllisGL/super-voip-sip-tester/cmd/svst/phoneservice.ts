@@ -116,6 +116,14 @@ export function DisconnectAll(): $CancellablePromise<void> {
 }
 
 /**
+ * ExportPBXEvents asks where to save, then writes the connection's events that match
+ * filter as text. It returns the path, or "" when the user cancelled.
+ */
+export function ExportPBXEvents(id: string, filter: string): $CancellablePromise<string> {
+    return $Call.ByID(2177628382, id, filter);
+}
+
+/**
  * ExportSIPLog asks where to save, then writes the selected messages as "pcap" or
  * "txt". It returns the path, or "" when the user cancelled.
  */
@@ -149,7 +157,7 @@ export function MovePhone(id: string, to: number): $CancellablePromise<void> {
 /**
  * PBXCommand sends a console command (read-only connections refuse changes).
  */
-export function PBXCommand(id: string, cmd: string): $CancellablePromise<pbxapi$0.Response> {
+export function PBXCommand(id: string, cmd: string): $CancellablePromise<$models.PBXAnswer> {
     return $Call.ByID(1543308106, id, cmd);
 }
 
@@ -173,6 +181,13 @@ export function PBXDisconnect(id: string): $CancellablePromise<void> {
  */
 export function PBXEvents(id: string, after: number): $CancellablePromise<app$0.PBXEvent[] | null> {
     return $Call.ByID(2523564188, id, after);
+}
+
+/**
+ * PBXSetAllowChanges is the console's read-only switch.
+ */
+export function PBXSetAllowChanges(id: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3511412845, id, on);
 }
 
 /**

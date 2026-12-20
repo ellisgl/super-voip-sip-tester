@@ -8,6 +8,7 @@ export {
 
 export type {
     AudioInfo,
+    PBXAnswer,
     SaveResult,
     ScenarioCheck,
     ScenarioFile,

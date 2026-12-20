@@ -322,6 +322,66 @@ try {
     await page.waitForFunction(() => !document.querySelector("optgroup[label='My files']"), null, { timeout: T });
   });
 
+  const pbx = page.locator("aside.pbx");
+  const pbxConn = (name: string) => pbx.locator(".pbx-conn", { hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) });
+  const pbxSend = async (cmd: string) => {
+    await pbx.locator(".pbx-input textarea").fill(cmd);
+    await pbx.locator(".pbx-input textarea").press("Enter");
+  };
+
+  await check("PBX console: AMI CLI command; read-only connections refuse changes", async () => {
+    await page.getByTitle("Close").first().click(); // the scenario panel
+    await page.getByRole("button", { name: "☎ PBX console" }).click();
+    await pbxConn("Lab Asterisk · AMI").first().click();
+    await pbx.getByRole("button", { name: "Connect", exact: true }).click();
+    await pbx.getByRole("button", { name: "Disconnect" }).waitFor({ timeout: T });
+    await pbxSend("core show version");
+    await pbx.locator(".pbx-answer pre", { hasText: "Asterisk" }).waitFor({ timeout: T });
+    await pbxSend("Originate Channel=Local/9196@lab Application=Wait Data=1");
+    await pbx.locator(".pbx-answer .bad", { hasText: "read-only" }).waitFor({ timeout: T });
+    await shot("10-pbx-console");
+  });
+
+  await check("PBX console: a call's AMI events link to the phone card", async () => {
+    await page.getByTitle("Close").first().click();
+    await card("Phone 1").getByRole("button", { name: "Phone 2" }).click();
+    await card("Phone 1").locator(".lcd-audio.ok", { hasText: "Rx: hearing Phone 2" }).waitFor({ timeout: T });
+    await page.getByRole("button", { name: "☎ PBX console" }).click();
+    await pbx.getByRole("button", { name: /^Events/ }).click();
+    await pbx.getByPlaceholder("Filter (name or text)").fill("Newchannel");
+    const chip = pbx.locator(".log-row .who", { hasText: "Phone 1" }).first();
+    await chip.waitFor({ timeout: T });
+    await shot("11-pbx-events");
+    await chip.click();
+    await pbx.waitFor({ state: "detached" });
+    await page.locator("section.card.flash").waitFor({ timeout: T });
+    await card("Phone 1").getByRole("button", { name: "Hang up" }).click();
+    await card("Phone 1").locator(".lcd-text", { hasText: "Ready" }).waitFor({ timeout: T });
+  });
+
+  await check("PBX console: ARI endpoints and the FreeSWITCH event socket", async () => {
+    await page.getByRole("button", { name: "☎ PBX console" }).click();
+    await pbxConn("Lab Asterisk · ARI").click();
+    await pbx.getByRole("button", { name: "Connect", exact: true }).click();
+    await pbx.getByRole("button", { name: "Disconnect" }).waitFor({ timeout: T });
+    await pbx.getByRole("button", { name: "Channels & bridges" }).click();
+    await pbx.locator(".pbx-views tr", { hasText: "PJSIP/1001" }).locator("td.ok", { hasText: "online" }).waitFor({ timeout: T });
+    await shot("12-pbx-ari");
+    await pbx.getByRole("button", { name: "Disconnect" }).click();
+    await pbxConn("Lab FreeSWITCH · event socket").click();
+    await pbx.getByRole("button", { name: "Connect", exact: true }).click();
+    await pbx.getByRole("button", { name: "Disconnect" }).waitFor({ timeout: T });
+    await pbx.getByRole("button", { name: "Commands" }).click();
+    await pbxSend("sofia status");
+    await pbx.locator(".pbx-answer pre", { hasText: "trunks::ast-udp" }).waitFor({ timeout: T });
+    await pbx.getByRole("button", { name: "Disconnect" }).click();
+    await pbxConn("Lab Asterisk · AMI").first().click();
+    await pbx.getByRole("button", { name: "Disconnect" }).click();
+    await page.getByTitle("Close").first().click();
+    await pbx.waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "▶ Scenarios" }).click(); // for the narrow layout below
+  });
+
   await check("narrow window layout", async () => {
     await page.setViewportSize({ width: 760, height: 900 });
     await page.waitForTimeout(300);

@@ -6,6 +6,7 @@ import { PhoneCard } from "./phone";
 import { GearPanel } from "./gear";
 import { SIPLogView, trackLegs } from "./siplog";
 import { ScenarioPanel } from "./scenarios";
+import { PBXPanel } from "./pbx";
 
 function App() {
   const [cfg, setCfg] = useState<ConfigView | null>(null);
@@ -14,6 +15,7 @@ function App() {
   const [log, setLog] = useState<{ id: string; callId: string } | null>(null);
   const [now, setNow] = useState(Date.now());
   const [scen, setScen] = useState(false);
+  const [pbx, setPbx] = useState(false);
   const run = useAction();
   const ui = useUI();
 
@@ -51,6 +53,18 @@ function App() {
     if (busy && !(await ui.confirm("Switch workspace", "Calls are active. Hang them up and switch?", "Switch"))) return;
     await run(() => Svc.LoadWorkspace(name));
   };
+  // From a PBX event: close the console and point at the phone's card.
+  const showPhone = (id: string) => {
+    setPbx(false);
+    setTimeout(() => {
+      const el = document.getElementById(`card-${id}`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.remove("flash");
+      void el.offsetWidth;
+      el.classList.add("flash");
+    }, 50);
+  };
   const saveAs = async () => {
     const name = await ui.prompt("Save workspace", "Name for this set of phones:", cfg.workspace.name);
     if (name) await run(() => Svc.SaveWorkspaceAs(name));
@@ -76,6 +90,7 @@ function App() {
         </div>
         <div class="group">
           <button onClick={() => setScen(true)}>▶ Scenarios</button>
+          <button onClick={() => setPbx(true)}>☎ PBX console</button>
         </div>
       </header>
       {cfg.insecureSecrets && (
@@ -90,6 +105,7 @@ function App() {
         {phones.length === 0 && <div class="empty">No phones. Click “Add phone”.</div>}
       </main>
       {scen && <ScenarioPanel close={() => setScen(false)} />}
+      {pbx && <PBXPanel cfg={cfg} phones={phones} close={() => setPbx(false)} onPhone={showPhone} />}
       {log && states[log.id] && <SIPLogView phone={states[log.id]} phones={phones} callId={log.callId} close={() => setLog(null)} />}
       {gear && cfg && states[gear] && (
         <GearPanel cfg={cfg} state={states[gear]} slot={slots.find((s) => s.id === gear)!} close={() => setGear(null)} />

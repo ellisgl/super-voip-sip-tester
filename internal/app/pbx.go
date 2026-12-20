@@ -12,6 +12,7 @@ import (
 
 	"github.com/EllisGL/super-voip-sip-tester/internal/config"
 	"github.com/EllisGL/super-voip-sip-tester/internal/pbxapi"
+	"github.com/EllisGL/super-voip-sip-tester/internal/phone"
 )
 
 // The PBX console (Phase 7): connections to AMI, ARI and the event socket, their events
@@ -62,10 +63,13 @@ type pbxState struct {
 	mu       sync.Mutex
 	sessions map[string]*pbxSession
 	errors   map[string]string // last connect error of connections that aren't connected
+	allow    map[string]bool   // lab presets whose console switch allows changes
 }
 
 func (m *Manager) pbxs() *pbxState {
-	m.pbxOnce.Do(func() { m.pbx = &pbxState{sessions: map[string]*pbxSession{}, errors: map[string]string{}} })
+	m.pbxOnce.Do(func() {
+		m.pbx = &pbxState{sessions: map[string]*pbxSession{}, errors: map[string]string{}, allow: map[string]bool{}}
+	})
 	return m.pbx
 }
 
@@ -82,6 +86,10 @@ func (m *Manager) pbxConn(id string) (config.PBXConn, string, error) {
 	presets, pws := config.LabPBXConns(m.labHost())
 	for _, c := range presets {
 		if c.ID == id {
+			st := m.pbxs()
+			st.mu.Lock()
+			c.AllowChanges = st.allow[id]
+			st.mu.Unlock()
 			return c, pws[id], nil
 		}
 	}
@@ -102,6 +110,9 @@ func (m *Manager) PBXConnections() []PBXConnView {
 	defer st.mu.Unlock()
 	var out []PBXConnView
 	for _, c := range append(presets, m.store.PBXConns()...) {
+		if c.Preset {
+			c.AllowChanges = st.allow[c.ID]
+		}
 		v := PBXConnView{Conn: c, HasPassword: c.Preset, Error: st.errors[c.ID]}
 		if !c.Preset {
 			pw, err := m.store.Secrets().Get(config.PBXSecretID(c.ID))
@@ -130,6 +141,35 @@ func (m *Manager) DeletePBX(id string) error {
 	err := m.store.DeletePBX(id)
 	m.configChanged()
 	return err
+}
+
+// PBXSetAllowChanges is the console's read-only switch: kept in memory for a lab preset,
+// saved for the user's own connections. It applies to an open session at once.
+func (m *Manager) PBXSetAllowChanges(id string, on bool) error {
+	c, _, err := m.pbxConn(id)
+	if err != nil {
+		return err
+	}
+	st := m.pbxs()
+	if c.Preset {
+		st.mu.Lock()
+		st.allow[id] = on
+		st.mu.Unlock()
+	} else {
+		c.AllowChanges = on
+		if _, err := m.store.SavePBX(c, nil); err != nil {
+			return err
+		}
+	}
+	st.mu.Lock()
+	if s := st.sessions[id]; s != nil {
+		s.mu.Lock()
+		s.conn.AllowChanges = on
+		s.mu.Unlock()
+	}
+	st.mu.Unlock()
+	m.configChanged()
+	return nil
 }
 
 // PBXConnect opens a connection (or returns at once if it is open).
@@ -222,7 +262,10 @@ func (m *Manager) pbxRead(id string, s *pbxSession) {
 }
 
 func (m *Manager) pbxAdd(s *pbxSession, e pbxapi.Event) {
-	pe := PBXEvent{Time: e.Time, Name: e.Name, Fields: e.Fields, Raw: e.Raw, Phones: nonNil(m.eventPhones(s.conn, e))}
+	s.mu.Lock()
+	conn := s.conn
+	s.mu.Unlock()
+	pe := PBXEvent{Time: e.Time, Name: e.Name, Fields: e.Fields, Raw: e.Raw, Phones: nonNil(m.eventPhones(conn, e))}
 	s.mu.Lock()
 	s.seq++
 	pe.Seq = s.seq
@@ -238,10 +281,22 @@ func (m *Manager) pbxAdd(s *pbxSession, e pbxapi.Event) {
 // (FreeSWITCH), else by channel name (PJSIP/<user>-…, sofia/<profile>/<user>@…) for
 // phones registered to the connection's host.
 func (m *Manager) eventPhones(c config.PBXConn, e pbxapi.Event) []string {
+	m.mu.Lock()
+	live := make(map[string]bool, len(m.phones))
+	for id := range m.phones {
+		live[id] = true
+	}
+	m.mu.Unlock()
 	m.stMu.Lock()
-	defer m.stMu.Unlock()
-	var out []string
+	latest := make(map[string]phone.State, len(live))
 	for id, st := range m.latest {
+		if live[id] { // removed phones' last states stay in m.latest
+			latest[id] = st
+		}
+	}
+	m.stMu.Unlock()
+	var out []string
+	for id, st := range latest {
 		for _, l := range st.Lines {
 			if l.CallID == "" {
 				continue
@@ -256,7 +311,7 @@ func (m *Manager) eventPhones(c config.PBXConn, e pbxapi.Event) []string {
 	if len(out) > 0 {
 		return dedupe(out)
 	}
-	for id, st := range m.latest {
+	for id, st := range latest {
 		user, host, ok := strings.Cut(st.Identity, "@")
 		if !ok || user == "" || hostOnly(host) != hostOnly(c.Host) {
 			continue
@@ -317,8 +372,11 @@ func (m *Manager) PBXCommand(id, cmd string) (pbxapi.Response, error) {
 	if err != nil {
 		return pbxapi.Response{}, err
 	}
-	if !s.conn.AllowChanges {
-		if err := pbxapi.CheckReadOnly(pbxapi.Kind(s.conn.Kind), cmd); err != nil {
+	s.mu.Lock()
+	allow, kind := s.conn.AllowChanges, s.conn.Kind
+	s.mu.Unlock()
+	if !allow {
+		if err := pbxapi.CheckReadOnly(pbxapi.Kind(kind), cmd); err != nil {
 			return pbxapi.Response{}, err
 		}
 	}
@@ -342,6 +400,22 @@ func (m *Manager) PBXEvents(id string, after int64) []PBXEvent {
 	defer s.mu.Unlock()
 	i, _ := slices.BinarySearchFunc(s.events, after+1, func(e PBXEvent, seq int64) int { return int(e.Seq - seq) })
 	return slices.Clone(s.events[i:])
+}
+
+// PBXEventsText writes a connection's kept events whose name or text contains filter
+// (case ignored), as their raw text, oldest first.
+func (m *Manager) PBXEventsText(id, filter string) (string, int) {
+	f := strings.ToLower(filter)
+	var b strings.Builder
+	n := 0
+	for _, e := range m.PBXEvents(id, 0) {
+		if f != "" && !strings.Contains(strings.ToLower(e.Name+"\n"+e.Raw), f) {
+			continue
+		}
+		n++
+		fmt.Fprintf(&b, "# %s  %s\n%s\n\n", time.UnixMicro(e.Time).Format("2006-01-02 15:04:05.000"), e.Name, strings.TrimRight(e.Raw, "\n"))
+	}
+	return b.String(), n
 }
 
 // PBXViews returns an ARI connection's channels, bridges and endpoints.

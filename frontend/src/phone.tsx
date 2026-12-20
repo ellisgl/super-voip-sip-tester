@@ -163,7 +163,7 @@ export function PhoneCard(props: {
   const others = phones.filter((o) => o.id !== p.id);
 
   return (
-    <section class={`card ${ringing ? "ringing" : ""}`}>
+    <section id={`card-${p.id}`} class={`card ${ringing ? "ringing" : ""}`}>
       <div class="card-head">
         <div class="title">
           <span class="tone-dot" title={`Beacon ${p.toneHz} Hz`} style={{ background: toneColor(p.index) }} />

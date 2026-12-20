@@ -114,5 +114,33 @@ func TestLabPBXConsole(t *testing.T) {
 		if err != nil || !slices.ContainsFunc(v.Endpoints, func(e pbxapi.ARIEndpoint) bool { return e.Resource == "1001" && e.State == "online" }) {
 			t.Fatalf("views %+v %v", v, err)
 		}
+		var ro *pbxapi.ErrReadOnly
+		if _, err := m.PBXCommand("lab-ast-ari", "POST /channels endpoint=Local/9196@lab app=lab-ari"); !errors.As(err, &ro) {
+			t.Fatalf("preset not read-only: %v", err)
+		}
+		if err := m.PBXSetAllowChanges("lab-ast-ari", true); err != nil {
+			t.Fatal(err)
+		}
+		defer m.PBXSetAllowChanges("lab-ast-ari", false)
+		r, err := m.PBXCommand("lab-ast-ari", "POST /channels endpoint=Local/9196@lab app=lab-ari")
+		if err != nil || !r.OK {
+			t.Fatalf("originate with changes allowed: %+v %v", r, err)
+		}
+		var id string
+		deadline := time.Now().Add(10 * time.Second)
+		for id == "" {
+			for _, e := range m.PBXEvents("lab-ast-ari", 0) {
+				if e.Name == "StasisStart" {
+					id = e.Fields["channel.id"]
+				}
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("no StasisStart")
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		if r, err := m.PBXCommand("lab-ast-ari", "DELETE /channels/"+id); err != nil || !r.OK {
+			t.Fatalf("hang up: %+v %v", r, err)
+		}
 	})
 }

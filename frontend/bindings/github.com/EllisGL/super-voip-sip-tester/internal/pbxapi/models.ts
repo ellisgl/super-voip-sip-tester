@@ -56,30 +56,3 @@ export interface Event {
      */
     "raw": string;
 }
-
-/**
- * Response is the answer to a command.
- */
-export interface Response {
-    "ok": boolean;
-
-    /**
-     * the readable answer (CLI output, API result, JSON)
-     */
-    "text": string;
-
-    /**
-     * AMI: the response's own fields
-     */
-    "fields": { [_ in string]?: string } | null;
-
-    /**
-     * AMI list actions: the events that came with it
-     */
-    "events": Event[] | null;
-
-    /**
-     * ARI: the HTTP status
-     */
-    "status": number;
-}

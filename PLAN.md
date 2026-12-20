@@ -821,7 +821,7 @@ anyone who can reach the host can control the PBXs.
 - [x] **7b Lab APIs:** bind AMI/ESL on `LAB_BIND_IP`, enable ARI with a Stasis test app, a read-only AMI user; `make -C lab status` shows them; docs/lab.md section with examples (`curl` for ARI, `nc`/`fs_cli` for AMI/ESL)
 - [x] **7c `internal/pbxapi`:** AMI, ESL and ARI clients; unit tests against in-process fake servers; lab tests against both PBXs
 - [x] **7d Config + service:** `[[pbx]]` connections, keychain passwords, lab presets, Manager methods (connect, command, events as Wails events), bindings
-- [ ] **7e PBX console panel:** UI, command presets, event filter, read-only switch, ARI views (channels, bridges, endpoints), phone/call links; UI test
+- [x] **7e PBX console panel:** UI, command presets, event filter, read-only switch, ARI views (channels, bridges, endpoints), phone/call links; UI test
 - [ ] **7f Scenario steps (optional):** `pbx.ami` / `pbx.esl` / `pbx.ari`, `expect_pbx_event`; replace the shell-outs in the lab tests where it helps
 - [ ] **7g Docs + release:** user guide (PBX console), lab guide (trunks, APIs), developer guide; tag `v1.2.0-beta.1`
 

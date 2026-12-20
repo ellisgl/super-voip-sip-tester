@@ -293,3 +293,33 @@ button.dnd { color: var(--bad); border-color: var(--bad); }
 .prov-line.failed { color: var(--bad); opacity: 1; } .prov-line.warnings { color: var(--warn); }
 .modal.file-view { width: min(760px, 92vw); }
 .modal.file-view pre { max-height: 60vh; overflow: auto; font-size: 12px; background: var(--bg); padding: 8px; border-radius: 6px; white-space: pre-wrap; }
+
+/* PBX console */
+.pbx { gap: 10px; }
+.pbx-body { display: flex; gap: 12px; flex: 1; min-height: 0; }
+@media (max-width: 900px) { .pbx-body { flex-direction: column; } }
+.pbx-conns { flex: 0 0 250px; display: flex; flex-direction: column; gap: 4px; }
+.pbx-conn { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-size: 13px; }
+.pbx-conn:hover { background: var(--panel2); }
+.pbx-conn.sel { border-color: var(--accent); }
+.pbx-conn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); flex-shrink: 0; }
+.pbx-conn .dot.on { background: var(--ok); }
+.pbx-conn .dot.err { background: var(--bad); }
+.pbx-main { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pbx-cmd { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.pbx-out { overflow: auto; max-height: 55vh; min-height: 200px; border: 1px solid var(--line); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 8px; }
+.pbx-answer { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.pbx-answer pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 40vh; overflow: auto; }
+.pbx-input { display: flex; gap: 8px; align-items: flex-start; }
+.pbx-input select { width: 130px; flex-shrink: 0; }
+.pbx-input textarea { flex: 1; min-height: 34px; }
+.pbx-views h4 { margin: 10px 0 4px; font-size: 13px; }
+.pbx-views table { width: 100%; border-collapse: collapse; }
+.pbx-views td, .pbx-views th { text-align: left; padding: 2px 6px; }
+.log-row .who.link { cursor: pointer; }
+.log-row .who.link:hover { text-decoration: underline; }
+.card.flash { animation: flash 1.6s ease-out; }
+@keyframes flash { 0%, 40% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: none; } }
+.small { font-size: 12px; }
+.ok { color: var(--ok); }
+.warn { color: var(--warn); }

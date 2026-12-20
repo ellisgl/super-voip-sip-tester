@@ -60,13 +60,14 @@ func (c PBXConn) Validate() error {
 }
 
 // LabPBXConns are the lab's control interfaces (lab/README.md), with their passwords.
-// They aren't saved: they always match the lab.
+// They aren't saved: they always match the lab. Like every connection they start
+// read-only; the console's switch allows changes for the session.
 func LabPBXConns(host string) ([]PBXConn, map[string]string) {
 	conns := []PBXConn{
-		{ID: "lab-ast-ami", Name: "Lab Asterisk · AMI", Kind: PBXAMI, Host: host, User: "lab", AllowChanges: true, Preset: true},
+		{ID: "lab-ast-ami", Name: "Lab Asterisk · AMI", Kind: PBXAMI, Host: host, User: "lab", Preset: true},
 		{ID: "lab-ast-ami-ro", Name: "Lab Asterisk · AMI (read-only user)", Kind: PBXAMI, Host: host, User: "lab-ro", Preset: true},
-		{ID: "lab-ast-ari", Name: "Lab Asterisk · ARI", Kind: PBXARI, Host: host, User: "lab", App: "lab-ari", AllowChanges: true, Preset: true},
-		{ID: "lab-fs-esl", Name: "Lab FreeSWITCH · event socket", Kind: PBXESL, Host: host, AllowChanges: true, Preset: true},
+		{ID: "lab-ast-ari", Name: "Lab Asterisk · ARI", Kind: PBXARI, Host: host, User: "lab", App: "lab-ari", Preset: true},
+		{ID: "lab-fs-esl", Name: "Lab FreeSWITCH · event socket", Kind: PBXESL, Host: host, Preset: true},
 	}
 	return conns, map[string]string{"lab-ast-ami": "lab-ami", "lab-ast-ami-ro": "lab-ro", "lab-ast-ari": "lab-ari", "lab-fs-esl": "ClueCon"}
 }

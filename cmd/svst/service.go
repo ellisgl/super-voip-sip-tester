@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -233,14 +234,47 @@ func (s *PhoneService) DeletePBX(id string) error     { return s.m.DeletePBX(id)
 func (s *PhoneService) PBXConnect(id string) error    { return s.m.PBXConnect(id) }
 func (s *PhoneService) PBXDisconnect(id string) error { s.m.PBXDisconnect(id); return nil }
 
+// PBXAnswer is a console command's answer. Refused is set (and Response empty) when a
+// read-only connection didn't send the command: an answer, not an error.
+type PBXAnswer struct {
+	pbxapi.Response
+	Refused string `json:"refused"`
+}
+
 // PBXCommand sends a console command (read-only connections refuse changes).
-func (s *PhoneService) PBXCommand(id, cmd string) (pbxapi.Response, error) {
-	return s.m.PBXCommand(id, cmd)
+func (s *PhoneService) PBXCommand(id, cmd string) (PBXAnswer, error) {
+	r, err := s.m.PBXCommand(id, cmd)
+	var ro *pbxapi.ErrReadOnly
+	if errors.As(err, &ro) {
+		return PBXAnswer{Response: r, Refused: err.Error()}, nil
+	}
+	return PBXAnswer{Response: r}, err
 }
 
 // PBXEvents returns a connection's kept events after seq (0: all).
 func (s *PhoneService) PBXEvents(id string, after int64) []app.PBXEvent {
 	return s.m.PBXEvents(id, after)
+}
+
+// PBXSetAllowChanges is the console's read-only switch.
+func (s *PhoneService) PBXSetAllowChanges(id string, on bool) error {
+	return s.m.PBXSetAllowChanges(id, on)
+}
+
+// ExportPBXEvents asks where to save, then writes the connection's events that match
+// filter as text. It returns the path, or "" when the user cancelled.
+func (s *PhoneService) ExportPBXEvents(id, filter string) (string, error) {
+	text, n := s.m.PBXEventsText(id, filter)
+	if n == 0 {
+		return "", fmt.Errorf("no events to export")
+	}
+	name := "svst-" + id + "-events-" + time.Now().Format("20060102-150405") + ".txt"
+	path, err := application.Get().Dialog.SaveFile().SetFilename(name).CanCreateDirectories(true).
+		AddFilter("Text (*.txt)", "*.txt").PromptForSingleSelection()
+	if err != nil || path == "" {
+		return "", err
+	}
+	return path, os.WriteFile(path, []byte(text), 0o644)
 }
 
 // PBXViews returns an ARI connection's channels, bridges and endpoints.
