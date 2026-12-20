@@ -95,6 +95,9 @@ func (m *Manager) emulationSettings(s *phone.Settings) error {
 	}
 	s.Model = mdl
 	s.Keys = s.Slot.Keys
+	if provisioned(s.Slot) {
+		s.OnCheckSync = m.onCheckSync(s.Slot.ID)
+	}
 	return nil
 }
 

@@ -1,0 +1,27 @@
+<flat-profile>
+  <!-- svst lab: {{.Model.DisplayName}} {{.Mac}} on {{.PBXName}} -->
+  <Station_Name>svst-{{.Mac}}</Station_Name>
+{{- range .Lines}}
+  <Line_Enable_{{.N}}_>Yes</Line_Enable_{{.N}}_>
+  <Proxy_{{.N}}_>{{$.Host}}:{{$.Port}}</Proxy_{{.N}}_>
+  <Register_{{.N}}_>Yes</Register_{{.N}}_>
+  <Register_Expires_{{.N}}_>300</Register_Expires_{{.N}}_>
+  <SIP_Transport_{{.N}}_>UDP</SIP_Transport_{{.N}}_>
+  <Display_Name_{{.N}}_>{{.Name}}</Display_Name_{{.N}}_>
+  <User_ID_{{.N}}_>{{.User}}</User_ID_{{.N}}_>
+  <Password_{{.N}}_>{{.Password}}</Password_{{.N}}_>
+  <Use_Auth_ID_{{.N}}_>Yes</Use_Auth_ID_{{.N}}_>
+  <Auth_ID_{{.N}}_>{{.User}}</Auth_ID_{{.N}}_>
+  <Extension_{{.N}}_>{{.N}}</Extension_{{.N}}_>
+  <Short_Name_{{.N}}_>{{.User}}</Short_Name_{{.N}}_>
+{{- end}}
+{{- range .Keys}}
+{{- if eq .Module 0}}
+  <Extension_{{.Key}}_>Disabled</Extension_{{.Key}}_>
+  <Short_Name_{{.Key}}_>{{.Label}}</Short_Name_{{.Key}}_>
+  <Extended_Function_{{.Key}}_>fnc={{code "spa" .Kind}};{{if eq .Kind "speeddial"}}ext{{else}}sub{{end}}={{.Value}}@{{$.Host}};nme={{.Label}}</Extended_Function_{{.Key}}_>
+{{- else}}
+  <Unit_{{.Module}}_Key_{{.Key}}_>fnc={{code "spa" .Kind}};{{if eq .Kind "speeddial"}}ext{{else}}sub{{end}}={{.Value}}@{{$.Host}};nme={{.Label}}</Unit_{{.Module}}_Key_{{.Key}}_>
+{{- end}}
+{{- end}}
+</flat-profile>

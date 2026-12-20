@@ -1,0 +1,7 @@
+# svst lab: Cisco IP Phone 7940G (SIP) 000D28F00001 on FreeSWITCH
+phone_label: "svst 7940"
+line1_name: "1005"
+line1_shortname: "1005"
+line1_displayname: "Lab 1005"
+line1_authname: "1005"
+line1_password: "lab-1005"

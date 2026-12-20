@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- svst lab: {{.Model.DisplayName}} {{.Mac}} on {{.PBXName}} -->
+<gs_provision version="1">
+  <mac>{{.Mac}}</mac>
+  <config version="1">
+{{- with index .Lines 0}}
+    <!-- Account 1: active, server, user ID, auth ID, password, display name, account name -->
+    <P271>1</P271>
+    <P47>{{$.Host}}:{{$.Port}}</P47>
+    <P35>{{.User}}</P35>
+    <P36>{{.User}}</P36>
+    <P34>{{.Password}}</P34>
+    <P3>{{.Name}}</P3>
+    <P270>{{.User}}</P270>
+    <!-- transport: 0 UDP, 1 TCP, 2 TLS; register expiry in minutes -->
+    <P130>0</P130>
+    <P32>5</P32>
+{{- end}}
+    <!-- Multi-purpose keys (1-7): mode P323+, then account/name/value from P301 in threes.
+         Modes: 0 speed dial, 1 BLF, 2 presence, 6 voicemail, 9 park, 10 intercom -->
+{{- range .Keys}}
+{{- $n := sub .Key $.Model.LineKeys}}
+    <P{{add 322 $n}}>{{code "grandstream" .Kind}}</P{{add 322 $n}}>
+    <P{{add 301 (mul 3 (sub $n 1))}}>0</P{{add 301 (mul 3 (sub $n 1))}}>
+    <P{{add 302 (mul 3 (sub $n 1))}}>{{.Label}}</P{{add 302 (mul 3 (sub $n 1))}}>
+    <P{{add 303 (mul 3 (sub $n 1))}}>{{.Value}}</P{{add 303 (mul 3 (sub $n 1))}}>
+{{- end}}
+  </config>
+</gs_provision>

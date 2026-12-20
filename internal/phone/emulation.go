@@ -32,6 +32,8 @@ func (p *Phone) setupEmulationLocked() {
 	setup := "manual"
 	if p.s.Slot.Setup == config.SetupProvisioned {
 		setup = "provisioned"
+	} else {
+		p.provision = nil // a manual phone has no provisioning result
 	}
 	e := &Emulation{Model: m.ID, Name: m.DisplayName(), MAC: models.FormatMAC(p.s.Slot.MAC), UserAgent: m.UA(p.s.Slot.MAC),
 		Setup: setup, BodyKeys: m.LineKeys + m.Keys, LineKeys: m.LineKeys, Subs: []SubState{}, Keys: []KeyState{}}

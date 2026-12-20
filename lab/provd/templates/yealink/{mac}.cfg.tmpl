@@ -1,0 +1,36 @@
+#!version:1.0.0.1
+## svst lab: {{.Model.DisplayName}} {{.Mac}} on {{.PBXName}}
+{{- range .Lines}}
+
+account.{{.N}}.enable = 1
+account.{{.N}}.label = {{.User}}
+account.{{.N}}.display_name = {{.Name}}
+account.{{.N}}.auth_name = {{.User}}
+account.{{.N}}.user_name = {{.User}}
+account.{{.N}}.password = {{.Password}}
+account.{{.N}}.sip_server_host = {{$.Host}}
+account.{{.N}}.sip_server_port = {{$.Port}}
+## transport: 0 UDP, 1 TCP, 2 TLS, 3 DNS-NAPTR
+account.{{.N}}.transport = 0
+account.{{.N}}.expires = 300
+{{- end}}
+
+## Keys: linekey.1-6, memorykey.1-10 (DSS), expansion_module.<n>.key.<k>.
+## Types: 15 line, 16 BLF, 13 speed dial, 10 park, 5 DND, 14 intercom, 12 voicemail.
+{{- range .Keys}}
+{{- $p := ""}}
+{{- if gt .Module 0}}{{$p = printf "expansion_module.%d.key.%d" .Module .Key}}
+{{- else if le .Key $.Model.LineKeys}}{{$p = printf "linekey.%d" .Key}}
+{{- else}}{{$p = printf "memorykey.%d" (sub .Key $.Model.LineKeys)}}{{end}}
+{{$p}}.type = {{code "yealink" .Kind}}
+{{- if eq .Kind "line"}}
+{{$p}}.line = {{.Value}}
+{{- else}}
+{{$p}}.value = {{.Value}}
+{{$p}}.line = 1
+{{- end}}
+{{$p}}.label = {{.Label}}
+{{- if .Pickup}}
+{{$p}}.pickup_value = {{.Pickup}}
+{{- end}}
+{{- end}}

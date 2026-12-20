@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- svst lab: Grandstream GXP2120 000b82f00006 on FreeSWITCH -->
+<gs_provision version="1">
+  <mac>000b82f00006</mac>
+  <config version="1">
+    <!-- Account 1: active, server, user ID, auth ID, password, display name, account name -->
+    <P271>1</P271>
+    <P47>127.0.0.1:5090</P47>
+    <P35>1005</P35>
+    <P36>1005</P36>
+    <P34>lab-1005</P34>
+    <P3>Lab 1005</P3>
+    <P270>1005</P270>
+    <!-- transport: 0 UDP, 1 TCP, 2 TLS; register expiry in minutes -->
+    <P130>0</P130>
+    <P32>5</P32>
+    <!-- Multi-purpose keys (1-7): mode P323+, then account/name/value from P301 in threes.
+         Modes: 0 speed dial, 1 BLF, 2 presence, 6 voicemail, 9 park, 10 intercom -->
+    <P323>1</P323>
+    <P301>0</P301>
+    <P302>Sales</P302>
+    <P303>1006</P303>
+    <P324>0</P324>
+    <P304>0</P304>
+    <P305>Echo</P305>
+    <P306>9196</P306>
+  </config>
+</gs_provision>

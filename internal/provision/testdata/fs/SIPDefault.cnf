@@ -1,0 +1,9 @@
+# svst lab: SIPDefault.cnf for Cisco 79x0 SIP firmware on FreeSWITCH.
+# Settings for every phone; SIP<MAC>.cnf adds the lines.
+image_version: "P0S3-08-12-00"
+proxy1_address: "127.0.0.1"
+proxy1_port: 5090
+proxy_register: 1
+timer_register_expires: 300
+nat_enable: 0
+messages_uri: "9195"

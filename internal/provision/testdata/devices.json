@@ -1,0 +1,770 @@
+[
+  {
+    "pbx": "ast",
+    "model": "cisco-7940",
+    "mac": "00:0d:28:a0:00:01",
+    "host": "127.0.0.1",
+    "port": 5060,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": null
+  },
+  {
+    "pbx": "ast",
+    "model": "cisco-7960",
+    "mac": "00:0d:28:a0:00:02",
+    "host": "127.0.0.1",
+    "port": 5060,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      },
+      {
+        "index": 2,
+        "user": "1008",
+        "password": "lab-1008",
+        "displayName": "Lab 1008"
+      }
+    ],
+    "keys": null
+  },
+  {
+    "pbx": "ast",
+    "model": "cisco-spa504g",
+    "mac": "00:0e:08:a0:00:03",
+    "host": "127.0.0.1",
+    "port": 5060,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 2,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      },
+      {
+        "module": 1,
+        "index": 1,
+        "kind": "blf",
+        "value": "1007",
+        "label": "Support",
+        "pickup": ""
+      },
+      {
+        "module": 1,
+        "index": 2,
+        "kind": "speeddial",
+        "value": "9196",
+        "label": "Echo",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "ast",
+    "model": "aastra-6730i",
+    "mac": "00:08:5d:a0:00:04",
+    "host": "127.0.0.1",
+    "port": 5060,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 3,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      },
+      {
+        "module": 0,
+        "index": 4,
+        "kind": "speeddial",
+        "value": "9196",
+        "label": "Echo",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "ast",
+    "model": "aastra-6731i",
+    "mac": "00:08:5d:a0:00:05",
+    "host": "127.0.0.1",
+    "port": 5060,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 3,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      },
+      {
+        "module": 0,
+        "index": 4,
+        "kind": "dnd",
+        "value": "",
+        "label": "DND",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "ast",
+    "model": "grandstream-gxp2120",
+    "mac": "00:0b:82:a0:00:06",
+    "host": "127.0.0.1",
+    "port": 5060,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 7,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      },
+      {
+        "module": 0,
+        "index": 8,
+        "kind": "speeddial",
+        "value": "9196",
+        "label": "Echo",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "ast",
+    "model": "panasonic-kx-hdv230",
+    "mac": "00:80:f0:a0:00:07",
+    "host": "127.0.0.1",
+    "port": 5060,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 1,
+        "kind": "line",
+        "value": "1",
+        "label": "1005",
+        "pickup": ""
+      },
+      {
+        "module": 0,
+        "index": 2,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      },
+      {
+        "module": 0,
+        "index": 3,
+        "kind": "speeddial",
+        "value": "9196",
+        "label": "Echo",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "ast",
+    "model": "polycom-ip331",
+    "mac": "00:04:f2:a0:00:08",
+    "host": "127.0.0.1",
+    "port": 5060,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 2,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "ast",
+    "model": "vtech-vsp715",
+    "mac": "00:11:a0:a0:00:09",
+    "host": "127.0.0.1",
+    "port": 5060,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": null
+  },
+  {
+    "pbx": "ast",
+    "model": "vtech-vsp725",
+    "mac": "00:11:a0:a0:00:0a",
+    "host": "127.0.0.1",
+    "port": 5060,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 4,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "ast",
+    "model": "vtech-vsp726",
+    "mac": "00:11:a0:a0:00:0b",
+    "host": "127.0.0.1",
+    "port": 5060,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 5,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "ast",
+    "model": "vtech-vsp736",
+    "mac": "00:11:a0:a0:00:0c",
+    "host": "127.0.0.1",
+    "port": 5060,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 5,
+        "kind": "speeddial",
+        "value": "9196",
+        "label": "Echo",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "ast",
+    "model": "yealink-t28p",
+    "mac": "00:15:65:a0:00:0d",
+    "host": "127.0.0.1",
+    "port": 5060,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 1,
+        "kind": "line",
+        "value": "1",
+        "label": "1005",
+        "pickup": ""
+      },
+      {
+        "module": 0,
+        "index": 7,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": "**"
+      },
+      {
+        "module": 0,
+        "index": 8,
+        "kind": "speeddial",
+        "value": "9196",
+        "label": "Echo",
+        "pickup": ""
+      },
+      {
+        "module": 1,
+        "index": 1,
+        "kind": "blf",
+        "value": "1007",
+        "label": "Support",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "fs",
+    "model": "cisco-7940",
+    "mac": "00:0d:28:f0:00:01",
+    "host": "127.0.0.1",
+    "port": 5090,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": null
+  },
+  {
+    "pbx": "fs",
+    "model": "cisco-7960",
+    "mac": "00:0d:28:f0:00:02",
+    "host": "127.0.0.1",
+    "port": 5090,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      },
+      {
+        "index": 2,
+        "user": "1008",
+        "password": "lab-1008",
+        "displayName": "Lab 1008"
+      }
+    ],
+    "keys": null
+  },
+  {
+    "pbx": "fs",
+    "model": "cisco-spa504g",
+    "mac": "00:0e:08:f0:00:03",
+    "host": "127.0.0.1",
+    "port": 5090,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 2,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      },
+      {
+        "module": 1,
+        "index": 1,
+        "kind": "blf",
+        "value": "1007",
+        "label": "Support",
+        "pickup": ""
+      },
+      {
+        "module": 1,
+        "index": 2,
+        "kind": "speeddial",
+        "value": "9196",
+        "label": "Echo",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "fs",
+    "model": "aastra-6730i",
+    "mac": "00:08:5d:f0:00:04",
+    "host": "127.0.0.1",
+    "port": 5090,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 3,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      },
+      {
+        "module": 0,
+        "index": 4,
+        "kind": "speeddial",
+        "value": "9196",
+        "label": "Echo",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "fs",
+    "model": "aastra-6731i",
+    "mac": "00:08:5d:f0:00:05",
+    "host": "127.0.0.1",
+    "port": 5090,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 3,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      },
+      {
+        "module": 0,
+        "index": 4,
+        "kind": "dnd",
+        "value": "",
+        "label": "DND",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "fs",
+    "model": "grandstream-gxp2120",
+    "mac": "00:0b:82:f0:00:06",
+    "host": "127.0.0.1",
+    "port": 5090,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 7,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      },
+      {
+        "module": 0,
+        "index": 8,
+        "kind": "speeddial",
+        "value": "9196",
+        "label": "Echo",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "fs",
+    "model": "panasonic-kx-hdv230",
+    "mac": "00:80:f0:f0:00:07",
+    "host": "127.0.0.1",
+    "port": 5090,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 1,
+        "kind": "line",
+        "value": "1",
+        "label": "1005",
+        "pickup": ""
+      },
+      {
+        "module": 0,
+        "index": 2,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      },
+      {
+        "module": 0,
+        "index": 3,
+        "kind": "speeddial",
+        "value": "9196",
+        "label": "Echo",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "fs",
+    "model": "polycom-ip331",
+    "mac": "00:04:f2:f0:00:08",
+    "host": "127.0.0.1",
+    "port": 5090,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 2,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "fs",
+    "model": "vtech-vsp715",
+    "mac": "00:11:a0:f0:00:09",
+    "host": "127.0.0.1",
+    "port": 5090,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": null
+  },
+  {
+    "pbx": "fs",
+    "model": "vtech-vsp725",
+    "mac": "00:11:a0:f0:00:0a",
+    "host": "127.0.0.1",
+    "port": 5090,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 4,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "fs",
+    "model": "vtech-vsp726",
+    "mac": "00:11:a0:f0:00:0b",
+    "host": "127.0.0.1",
+    "port": 5090,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 5,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "fs",
+    "model": "vtech-vsp736",
+    "mac": "00:11:a0:f0:00:0c",
+    "host": "127.0.0.1",
+    "port": 5090,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 5,
+        "kind": "speeddial",
+        "value": "9196",
+        "label": "Echo",
+        "pickup": ""
+      }
+    ]
+  },
+  {
+    "pbx": "fs",
+    "model": "yealink-t28p",
+    "mac": "00:15:65:f0:00:0d",
+    "host": "127.0.0.1",
+    "port": 5090,
+    "lines": [
+      {
+        "index": 1,
+        "user": "1005",
+        "password": "lab-1005",
+        "displayName": "Lab 1005"
+      }
+    ],
+    "keys": [
+      {
+        "module": 0,
+        "index": 1,
+        "kind": "line",
+        "value": "1",
+        "label": "1005",
+        "pickup": ""
+      },
+      {
+        "module": 0,
+        "index": 7,
+        "kind": "blf",
+        "value": "1006",
+        "label": "Sales",
+        "pickup": "**"
+      },
+      {
+        "module": 0,
+        "index": 8,
+        "kind": "speeddial",
+        "value": "9196",
+        "label": "Echo",
+        "pickup": ""
+      },
+      {
+        "module": 1,
+        "index": 1,
+        "kind": "blf",
+        "value": "1007",
+        "label": "Support",
+        "pickup": ""
+      }
+    ]
+  }
+]

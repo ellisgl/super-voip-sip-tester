@@ -1,0 +1,9 @@
+# svst lab: SIPDefault.cnf for Cisco 79x0 SIP firmware on {{.PBXName}}.
+# Settings for every phone; SIP<MAC>.cnf adds the lines.
+image_version: "P0S3-08-12-00"
+proxy1_address: "{{.Host}}"
+proxy1_port: {{.Port}}
+proxy_register: 1
+timer_register_expires: 300
+nat_enable: 0
+messages_uri: "9195"

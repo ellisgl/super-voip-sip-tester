@@ -1,0 +1,22 @@
+# Panasonic SIP Phone Standard Format File #
+## svst lab: {{.Model.DisplayName}} {{.Mac}} on {{.PBXName}}
+{{- range .Lines}}
+PHONE_NUMBER_{{.N}}="{{.User}}"
+SIP_URI_{{.N}}="{{.User}}"
+SIP_AUTHID_{{.N}}="{{.User}}"
+SIP_PASS_{{.N}}="{{.Password}}"
+DISPLAY_NAME_{{.N}}="{{.Name}}"
+SIP_RGSTR_ADDR_{{.N}}="{{$.Host}}"
+SIP_RGSTR_PORT_{{.N}}="{{$.Port}}"
+SIP_PRXY_ADDR_{{.N}}="{{$.Host}}"
+SIP_PRXY_PORT_{{.N}}="{{$.Port}}"
+## 0 UDP, 1 TCP, 2 TLS
+SIP_TRANSPORT_{{.N}}="0"
+REG_EXPIRE_TIME_{{.N}}="300"
+{{- end}}
+## Flexible keys 1-24
+{{- range .Keys}}
+FLEX_BUTTON_FACILITY_ACT{{.Key}}="{{code "panasonic" .Kind}}"
+FLEX_BUTTON_FACILITY_ARG{{.Key}}="{{.Value}}"
+FLEX_BUTTON_LABEL{{.Key}}="{{.Label}}"
+{{- end}}

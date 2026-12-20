@@ -60,6 +60,9 @@ type Manager struct {
 
 	stMu   sync.Mutex
 	latest map[string]phone.State // last state of every phone, for cross-phone verdicts
+
+	provOnce sync.Once
+	prov     *provState // provisioned phones' results (provision.go)
 }
 
 func NewManager(store *config.Store, emit Emitter, log *slog.Logger) *Manager {
@@ -185,6 +188,17 @@ func (m *Manager) phone(id string) (*phone.Phone, error) {
 
 // settings resolves a slot into phone settings.
 func (m *Manager) settings(slot config.PhoneSlot, index int) (phone.Settings, error) {
+	if provisioned(slot) {
+		slot.Audio.WAVFile = resolvePath(slot.Audio.WAVFile, m.store.Dir())
+		if slot.Audio.RecordDir == "" {
+			slot.Audio.RecordDir = filepath.Join(m.store.Dir(), "recordings")
+		}
+		st := phone.Settings{Slot: slot, Index: index}
+		if err := m.emulationSettings(&st); err != nil {
+			return st, err
+		}
+		return st, m.provisionedSettings(&st)
+	}
 	pr, ok := m.store.Profile(slot.ProfileID)
 	if !ok {
 		return phone.Settings{}, fmt.Errorf("%s: profile %q not found", slot.Name, slot.ProfileID)
@@ -253,6 +267,13 @@ func (m *Manager) sync(connect, wait bool) {
 		p := phone.New(s, m.onState, m.log.With("phone", slot.Name))
 		m.phones[slot.ID] = p
 		if err != nil {
+			if provisioned(slot) {
+				// Fetch the files first; the phone starts when they are in.
+				if connect {
+					m.startProvisioned(slot.ID, true)
+				}
+				continue
+			}
 			m.log.Warn("phone settings", "error", err)
 			continue
 		}
@@ -385,11 +406,21 @@ func (m *Manager) ConfigurePhone(slot config.PhoneSlot) error {
 	if err != nil {
 		return err
 	}
+	old := ws.Phones[i]
+	if provisioned(slot) {
+		// Save, then fetch the files and restart with them.
+		ws.Phones[i] = slot
+		if err := m.store.SetPhones(ws.Phones); err != nil {
+			return err
+		}
+		m.configChanged()
+		m.startProvisioned(slot.ID, true)
+		return nil
+	}
 	s, err := m.settings(slot, i)
 	if err != nil {
 		return err
 	}
-	old := ws.Phones[i]
 	ws.Phones[i] = slot
 	if err := m.store.SetPhones(ws.Phones); err != nil {
 		return err
@@ -427,8 +458,13 @@ func (m *Manager) Reapply(id string) error {
 	return p.Apply(s)
 }
 
-// Connect starts (or restarts) a phone and registers it.
+// Connect starts (or restarts) a phone and registers it. A provisioned phone fetches its
+// files first, like a desk phone that boots.
 func (m *Manager) Connect(id string) error {
+	if i := slices.IndexFunc(m.store.Workspace().Phones, func(s config.PhoneSlot) bool { return s.ID == id }); i >= 0 && provisioned(m.store.Workspace().Phones[i]) {
+		_, err := m.provision(id, true)
+		return err
+	}
 	return m.Reapply(id)
 }
 

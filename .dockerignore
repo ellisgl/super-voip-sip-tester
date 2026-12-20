@@ -1,0 +1,7 @@
+# Only lab/provd builds from the repo root (lab/provd/Dockerfile); other images use lab/*.
+*
+!go.mod
+!go.sum
+!internal/models
+!lab/provd
+lab/provd/provd

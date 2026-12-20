@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- svst lab: {{.Model.DisplayName}} {{.Mac}} on {{.PBXName}} -->
+<PHONE_CONFIG>
+{{- range .Lines}}
+  <reg reg.{{.N}}.address="{{.User}}" reg.{{.N}}.auth.userId="{{.User}}" reg.{{.N}}.auth.password="{{.Password}}" reg.{{.N}}.displayName="{{.Name}}" reg.{{.N}}.label="{{.User}}"/>
+{{- end}}
+  <!-- BLF keys follow the line keys (attendant.resourceList.N) -->
+{{- range $i, $k := .Keys}}
+  <attendant attendant.resourceList.{{add $i 1}}.address="{{$k.Value}}" attendant.resourceList.{{add $i 1}}.label="{{$k.Label}}" attendant.resourceList.{{add $i 1}}.type="normal"/>
+{{- end}}
+  <msg msg.mwi.1.subscribe="{{(index .Lines 0).User}}" msg.mwi.1.callBackMode="contact" msg.mwi.1.callBack="9195"/>
+</PHONE_CONFIG>

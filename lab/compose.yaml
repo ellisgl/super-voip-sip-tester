@@ -53,6 +53,29 @@ services:
       retries: 12
       start_period: 10s
 
+  # Provisioning server for emulated phones (Phase 6): the files of lab/provd/templates
+  # for every model × PBX over TFTP 6969, HTTP 8780, HTTPS 8781 and FTP 2121 (+2122-2130).
+  # Request log: http://LAB_BIND_IP:8780/_log
+  provd:
+    build:
+      context: ..
+      dockerfile: lab/provd/Dockerfile
+    image: svst-lab/provd:dev
+    container_name: svst-provd
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      LAB_BIND_IP: ${LAB_BIND_IP:-127.0.0.1}
+    volumes:
+      - ./provd/templates:/lab/provd/templates:ro
+      - ./provd/devices.yaml:/lab/provd/devices.yaml:ro
+      - ./certs:/lab/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://$${LAB_BIND_IP}:8780/_devices >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   # ---- Test clients (profile "clients": not started by `up`; run via make calltest / webrtctest) ----
   baresip:
     profiles: [clients]

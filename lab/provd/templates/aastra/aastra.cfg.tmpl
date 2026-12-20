@@ -1,0 +1,8 @@
+# svst lab: aastra.cfg (every Aastra phone) on {{.PBXName}}. <MAC>.cfg overrides it.
+sip proxy ip: {{.Host}}
+sip proxy port: {{.Port}}
+sip registrar ip: {{.Host}}
+sip registrar port: {{.Port}}
+# 1 UDP, 2 TCP, 4 TLS
+sip transport protocol: 1
+time server disabled: 1

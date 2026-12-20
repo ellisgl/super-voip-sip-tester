@@ -1,0 +1,20 @@
+## svst lab: {{.Model.DisplayName}} {{.MAC}} on {{.PBXName}}
+{{- range .Lines}}
+sip_account.{{.N}}.sip_account_enable = 1
+sip_account.{{.N}}.label = {{.User}}
+sip_account.{{.N}}.display_name = {{.Name}}
+sip_account.{{.N}}.user_id = {{.User}}
+sip_account.{{.N}}.authentication_name = {{.User}}
+sip_account.{{.N}}.authentication_access_password = {{.Password}}
+sip_account.{{.N}}.primary_sip_server_address = {{$.Host}}
+sip_account.{{.N}}.primary_sip_server_port = {{$.Port}}
+sip_account.{{.N}}.primary_registration_expires = 300
+sip_account.{{.N}}.transport_mode = udp
+{{- end}}
+## Programmable keys: pfk.1 is the key after the {{.Model.LineKeys}} line keys.
+{{- range .Keys}}
+pfk.{{sub .Key $.Model.LineKeys}}.feature = {{code "vtech" .Kind}}
+pfk.{{sub .Key $.Model.LineKeys}}.account = 1
+pfk.{{sub .Key $.Model.LineKeys}}.value = {{.Value}}
+pfk.{{sub .Key $.Model.LineKeys}}.label = {{.Label}}
+{{- end}}

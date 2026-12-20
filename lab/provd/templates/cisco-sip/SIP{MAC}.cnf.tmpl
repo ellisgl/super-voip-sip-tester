@@ -1,0 +1,9 @@
+# svst lab: {{.Model.DisplayName}} {{.MAC}} on {{.PBXName}}
+phone_label: "svst {{.Model.FileModel}}"
+{{- range .Lines}}
+line{{.N}}_name: "{{.User}}"
+line{{.N}}_shortname: "{{.User}}"
+line{{.N}}_displayname: "{{.Name}}"
+line{{.N}}_authname: "{{.User}}"
+line{{.N}}_password: "{{.Password}}"
+{{- end}}

@@ -5,7 +5,7 @@ COMPOSE := docker compose
 FORCE ?=
 UP_BUILD ?= --build   # CI builds the images first (with a cache) and passes UP_BUILD=
 
-.PHONY: help up down restart build logs ps certs reset status smoke calltest webrtctest probe test ast-cli fs-cli
+.PHONY: help up down restart build logs ps certs reset status smoke calltest webrtctest probe test ast-cli fs-cli provd-golden provd-log
 
 help:
 	@echo "Targets: up down restart build logs ps status smoke calltest webrtctest probe test certs reset ast-cli fs-cli"
@@ -36,6 +36,7 @@ ps:
 status:
 	@echo "== Asterisk transports"; docker exec svst-asterisk asterisk -rx 'pjsip show transports' | grep -E 'Transport:' || true
 	@echo "== Asterisk HTTP (WS/WSS)"; docker exec svst-asterisk asterisk -rx 'http show status' | grep -E 'Enabled|bound' || true
+	@echo "== provd"; curl -sf http://$${LAB_BIND_IP:-127.0.0.1}:8780/_devices | python3 -c 'import json,sys; print(len(json.load(sys.stdin)), "devices")' || true
 	@echo "== FreeSWITCH profile"; docker exec svst-freeswitch fs_cli -x 'sofia status profile internal' | grep -E 'BIND-URL|WS-BIND|TLS-BIND|^State' || true
 
 smoke:
@@ -55,6 +56,15 @@ probe:
 	cd .. && go run ./cmd/svst-probe register $(ARGS) && go run ./cmd/svst-probe call $(ARGS)
 
 test: smoke calltest webrtctest probe
+
+# Emulated phones: render lab/provd's templates for 127.0.0.1 into internal/provision's
+# golden files (run after changing templates or devices.yaml, and commit the result).
+provd-golden:
+	cd provd && go run . render -host 127.0.0.1 -out ../../internal/provision/testdata
+
+# provd's request log (which files the emulated phones asked for)
+provd-log:
+	@curl -s http://$${LAB_BIND_IP:-127.0.0.1}:8780/_log | python3 -m json.tool
 
 reset:
 	$(COMPOSE) --profile clients down -v

@@ -1,0 +1,17 @@
+# svst lab: {{.Model.DisplayName}} {{.MAC}} on {{.PBXName}}
+{{- range .Lines}}
+sip line{{.N}} auth name: {{.User}}
+sip line{{.N}} password: {{.Password}}
+sip line{{.N}} user name: {{.User}}
+sip line{{.N}} display name: {{.Name}}
+sip line{{.N}} screen name: {{.User}}
+{{- end}}
+# Programmable keys: prgkey1 is the key after the {{.Model.LineKeys}} line keys.
+{{- range .Keys}}
+prgkey{{sub .Key $.Model.LineKeys}} type: {{code "aastra" .Kind}}
+{{- if .Value}}
+prgkey{{sub .Key $.Model.LineKeys}} value: {{.Value}}
+{{- end}}
+prgkey{{sub .Key $.Model.LineKeys}} label: {{.Label}}
+prgkey{{sub .Key $.Model.LineKeys}} line: 1
+{{- end}}

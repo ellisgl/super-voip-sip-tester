@@ -1,0 +1,21 @@
+<flat-profile>
+  <!-- svst lab: Cisco SPA504G 000e08f00003 on FreeSWITCH -->
+  <Station_Name>svst-000e08f00003</Station_Name>
+  <Line_Enable_1_>Yes</Line_Enable_1_>
+  <Proxy_1_>127.0.0.1:5090</Proxy_1_>
+  <Register_1_>Yes</Register_1_>
+  <Register_Expires_1_>300</Register_Expires_1_>
+  <SIP_Transport_1_>UDP</SIP_Transport_1_>
+  <Display_Name_1_>Lab 1005</Display_Name_1_>
+  <User_ID_1_>1005</User_ID_1_>
+  <Password_1_>lab-1005</Password_1_>
+  <Use_Auth_ID_1_>Yes</Use_Auth_ID_1_>
+  <Auth_ID_1_>1005</Auth_ID_1_>
+  <Extension_1_>1</Extension_1_>
+  <Short_Name_1_>1005</Short_Name_1_>
+  <Extension_2_>Disabled</Extension_2_>
+  <Short_Name_2_>Sales</Short_Name_2_>
+  <Extended_Function_2_>fnc=blf+sd+cp;sub=1006@127.0.0.1;nme=Sales</Extended_Function_2_>
+  <Unit_1_Key_1_>fnc=blf+sd+cp;sub=1007@127.0.0.1;nme=Support</Unit_1_Key_1_>
+  <Unit_1_Key_2_>fnc=sd;ext=9196@127.0.0.1;nme=Echo</Unit_1_Key_2_>
+</flat-profile>
