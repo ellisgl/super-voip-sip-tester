@@ -867,7 +867,8 @@ A repository ruleset on `main`:
 - no force-pushes, no deletion
 - bypass: the repository admin (the owner), for emergencies
 
-From then on work happens on branches (`phase8/<step>`, `fix/<what>`), each a PR that the
+Done 2026-12-20: ruleset "Protect main" (admins bypass), merged branches are deleted,
+PRs get an "Update branch" button. From then on work happens on branches (`phase8/<step>`, `fix/<what>`), each a PR that the
 owner merges. CI already runs on pull requests (`ci.yml`): check that it does for PRs
 from branches of this repository. Tags (`v*`) and `release.yml` are unchanged.
 CONTRIBUTING.md says how to send a PR.
@@ -935,7 +936,7 @@ No numeric target: profile the usual workloads and fix what stands out.
 
 #### 8.5 Steps
 
-- [ ] **8a Protect `main`:** the ruleset (8.1); check CI on a PR from a branch; CONTRIBUTING.md
+- [x] **8a Protect `main`:** the ruleset (8.1); check CI on a PR from a branch; CONTRIBUTING.md
 - [ ] **8b Tooling:** `make lint` (govulncheck, staticcheck) and the CI step; fix what they find
 - [ ] **8c Fuzz tests:** parsers and `CheckReadOnly`; fix what they find
 - [ ] **8d Security review:** the 8.3 list; fixes, and notes for what stays
