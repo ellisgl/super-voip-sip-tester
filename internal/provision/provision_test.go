@@ -46,7 +46,7 @@ func dir(t *testing.T, files map[string]string) string {
 			t.Fatal(err)
 		}
 	}
-	return "file://" + filepath.ToSlash(d) + "/"
+	return fileURL(d) + "/"
 }
 
 func TestFromOptions(t *testing.T) {

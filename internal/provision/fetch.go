@@ -16,7 +16,6 @@ import (
 	"net/url"
 	"os"
 	"path"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -76,7 +75,11 @@ func (f *Fetcher) Fetch(ctx context.Context, raw string) ([]byte, error) {
 	case "ftp":
 		b, err = f.ftp(ctx, u)
 	case "file":
-		b, err = readLocal(u.Path)
+		p := u.Path
+		if len(u.Host) == 2 && u.Host[1] == ':' {
+			p = u.Host + p // file://C:/dir (a Windows drive written as the host)
+		}
+		b, err = readLocal(p)
 	default:
 		err = fmt.Errorf("unsupported scheme %q", u.Scheme)
 	}
@@ -100,8 +103,8 @@ func redact(u *url.URL) string {
 }
 
 func readLocal(p string) ([]byte, error) {
-	if filepath.Separator == '\\' {
-		p = strings.TrimPrefix(p, "/") // file:///C:/dir → C:/dir
+	if len(p) > 2 && p[0] == '/' && p[2] == ':' {
+		p = p[1:] // file:///C:/dir → C:/dir
 	}
 	fi, err := os.Stat(p)
 	if errors.Is(err, os.ErrNotExist) {

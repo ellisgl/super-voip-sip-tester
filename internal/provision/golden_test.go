@@ -52,7 +52,7 @@ func TestGolden(t *testing.T) {
 		t.Run(d.PBX+"/"+d.Model, func(t *testing.T) {
 			m, _ := models.Get(d.Model)
 			r := Run(context.Background(), Request{Model: m, MAC: d.MAC, Prov: config.Provisioning{
-				URL: "file://" + filepath.ToSlash(filepath.Join(abs, d.PBX)) + "/",
+				URL: fileURL(filepath.Join(abs, d.PBX)) + "/",
 			}})
 			for _, n := range r.Notes {
 				if n.Level != "info" {
