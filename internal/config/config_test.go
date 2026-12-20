@@ -15,7 +15,7 @@ func TestSeedAndReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(s.Profiles()) != 12 || len(s.Accounts()) != 25 || len(s.Workspace().Phones) != 2 {
+	if len(s.Profiles()) != 13 || len(s.Accounts()) != 25 || len(s.Workspace().Phones) != 2 {
 		t.Fatalf("seed: %d profiles, %d accounts, %d phones", len(s.Profiles()), len(s.Accounts()), len(s.Workspace().Phones))
 	}
 	if pw, _ := s.Password("lab-2003"); pw != "lab-2003" {

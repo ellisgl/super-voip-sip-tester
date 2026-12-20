@@ -89,7 +89,7 @@ Pick profiles and accounts in each phone's ⚙ settings. All the lab presets sta
 | Lab … · TLS + SRTP | 2001–2008 | SIP over TLS, SDES-SRTP media, certificate check against the lab CA |
 | Lab … · WS WebRTC | 3001–3008 | SIP over WebSocket, DTLS-SRTP + ICE |
 | Lab … · WSS WebRTC | 3001–3008 | The same over secure WebSocket |
-| Lab Asterisk · UDP IPv6 | 1001–1008 | IPv6 (`[::1]:5060`) |
+| Lab Asterisk / FreeSWITCH · UDP IPv6 | 1001–1008 | IPv6 (`[::1]:5060` / `[::1]:5090`) |
 | Lab Asterisk · TLS client certificate | 1001–1008 | TLS where the server requires a client certificate (mutual TLS) |
 | any | Lab 1008 (wrong password) | A registration that must fail with 401/403 |
 
@@ -239,8 +239,10 @@ make -C lab build        # rebuild all images, e.g. after changing versions in .
   RTP ranges.
 - **Registered but `Rx: waiting for audio…`:** usually a firewall dropping RTP, or an app
   profile whose bind address isn't reachable from the lab.
-- **FreeSWITCH IPv6 calls fail:** expected. FreeSWITCH registers IPv6 phones but can't
-  answer IPv6 calls; use Asterisk for IPv6 calls.
+- **FreeSWITCH IPv6 calls fail with "500 Cannot Get IP Address for Session Description",
+  or take 5 s to ring:** the lab's FreeSWITCH config works around both (see
+  [`lab/README.md`](../lab/README.md#lab-behaviors-worth-knowing-they-also-affect-the-app)).
+  If you see them, pull the latest `lab/` and run `make -C lab up` again.
 - **Garbled audio on FreeSWITCH after several codec changes:** a FreeSWITCH problem with a
   second re-INVITE that changes the sample rate. Switch between 8 kHz codecs there, or
   use Asterisk.

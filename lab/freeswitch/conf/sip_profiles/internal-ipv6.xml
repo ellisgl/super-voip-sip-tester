@@ -1,6 +1,8 @@
 <!-- svst lab IPv6 profile: UDP/TCP [LAB_BIND_IP6]:5090 (same users and dialplan as "internal").
-     Registration works; calls between IPv6 phones fail on FreeSWITCH 1.11.5 with
-     "500 Cannot Get IP Address for Session Description" when it answers the caller (see lab/README.md). -->
+     enable-soa=false: with SOA on, sofia-sip rebuilds the answer's o= line itself. It treats ::1 as
+     "local" and looks for another IPv6 address on the host; on a host without a global IPv6
+     address it finds none and answers the caller with "500 Cannot Get IP Address for Session
+     Description". With SOA off, FreeSWITCH sends its own SDP (IN IP6 <rtp-ip>). See lab/README.md. -->
 <profile name="internal-ipv6">
   <domains>
     <domain name="all" alias="false" parse="false"/>
@@ -14,6 +16,7 @@
 
     <param name="sip-ip" value="$${lab_bind_ip6}"/>
     <param name="rtp-ip" value="$${lab_bind_ip6}"/>
+    <param name="enable-soa" value="false"/>
     <param name="sip-port" value="$${internal_sip_port}"/>
 
 

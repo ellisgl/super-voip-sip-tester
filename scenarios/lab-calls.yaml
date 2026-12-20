@@ -47,6 +47,15 @@ steps:
   - both.expect_audio
   - a.hangup
 ---
+name: FreeSWITCH IPv6 call
+phones:
+  a: { profile: lab-fs-udp6, account: lab-1006 }
+  b: { profile: lab-fs-udp6, account: lab-1007, auto_answer: true }
+steps:
+  - a.dial: ${b.ext}
+  - both.expect_audio
+  - a.hangup
+---
 name: FreeSWITCH UDP to TCP call
 phones:
   a: { profile: lab-fs-udp, account: lab-1004 }

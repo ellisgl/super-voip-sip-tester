@@ -58,7 +58,7 @@ make -C lab down
 - Integration tests are named `TestLab…` and skip unless `SVST_LAB=1`.
 - `make ui-test` saves screenshots in `bin/ui-shots/`. `make docs-shots` copies the README
   ones to `docs/screenshots/`.
-- Lab-only quirks (FreeSWITCH IPv6 calls, sample-rate re-INVITEs) are documented in
+- Lab-only quirks (FreeSWITCH IPv6 workarounds, sample-rate re-INVITEs) are documented in
   `lab/README.md` and the *Gotchas* in `CLAUDE.md`.
 
 A new feature should come with a unit test, a lab test or scenario when it touches SIP or

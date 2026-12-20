@@ -140,9 +140,9 @@ func TestLabRouting(t *testing.T) {
 			p.Server, p.Port, p.Proxy = "pbx.lab.local", 0, "127.0.0.1:5060"
 		}, "lab-ast-udp", "1003", "1004", "proxy"},
 		{"ast ipv6 udp", func(p *config.Profile) { p.Server, p.IPFamily = "::1", config.IPv6 }, "lab-ast-udp", "1005", "1006", "direct"},
-		// FreeSWITCH 1.11.5 registers IPv6 phones but answers an IPv6 caller with "500 Cannot Get
-		// IP Address for Session Description" (lab/README.md), so only registration is checked.
-		{"fs ipv6 tcp", func(p *config.Profile) { p.Server, p.IPFamily = "::1", config.IPv6 }, "lab-fs-tcp", "1007", "1008", "register"},
+		// FreeSWITCH needs enable-soa=false on its IPv6 profile for this (lab/README.md).
+		{"fs ipv6 udp", func(p *config.Profile) { p.Server, p.IPFamily = "::1", config.IPv6 }, "lab-fs-udp", "1005", "1006", "direct"},
+		{"fs ipv6 tcp", func(p *config.Profile) { p.Server, p.IPFamily = "::1", config.IPv6 }, "lab-fs-tcp", "1007", "1008", "direct"},
 		{"ast client cert", func(p *config.Profile) { *p = mtls }, "lab-ast-tls", "1007", "1008", "direct"},
 	}
 	for _, c := range cases {
@@ -170,12 +170,6 @@ func TestLabRouting(t *testing.T) {
 			b := startPhone(t, 1, pr, c.bExt, config.PhoneSlot{AutoAnswer: true}, true)
 			s := a.State()
 			t.Logf("route %+v, local %s", s.Route, s.LocalAddr)
-			if c.wantMode == "register" {
-				if s.Route == nil || s.Route.Using != "[::1]:5090" || s.Identity != "1007@[::1]" {
-					t.Fatalf("route %+v identity %s", s.Route, s.Identity)
-				}
-				return
-			}
 			if s.Route == nil || s.Route.Mode != c.wantMode {
 				t.Fatalf("route %+v, want mode %s", s.Route, c.wantMode)
 			}

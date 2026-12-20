@@ -117,8 +117,14 @@ tone, so one-way audio and ringback can't pass as audio.
   the phone registered on, like Asterisk's `rewrite_contact=yes`. Without it, FreeSWITCH opens a new connection
   to the phone, which softphones can't accept. It is *not* set on 3xxx: FreeSWITCH handles WS/WSS itself, and
   JsSIP's Contact says `transport=ws` even over WSS, which the rewrite would break.
-- **FreeSWITCH can't answer IPv6 calls.** Phones register over IPv6, but calls fail with
-  "500 Cannot Get IP Address for Session Description" when FreeSWITCH answers the caller. Asterisk IPv6 calls work.
+- **FreeSWITCH IPv6 calls need two workarounds**, both in the lab config:
+  - `enable-soa=false` on the `internal-ipv6` profile. With SOA on, sofia-sip builds the answer's `o=` line
+    itself. It treats `::1` as "local" and looks for another IPv6 address on the host. On a host with no
+    global IPv6 address it finds none, and the caller gets "500 Cannot Get IP Address for Session Description".
+    A real (non-loopback) `LAB_BIND_IP6` may also avoid it, but that wasn't tested.
+  - No DNS in the container (`freeswitch/resolv.conf`). mod_sofia calls `gethostbyname()` on a contact host
+    without a dot, which includes every IPv6 contact (`[::1]:5060;…`). With systemd-resolved on the host,
+    that single-label lookup took 5 s per call before the bridge.
 - **FreeSWITCH loses audio after a second re-INVITE that changes the sample rate.** Switching one leg
   opus → PCMU → G.722 (or G.722 → PCMU) leaves the bridged leg hearing noise or its own audio, although
   FreeSWITCH reports the right read codec. A single switch, or switches between 8 kHz codecs, work. Asterisk

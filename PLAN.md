@@ -454,7 +454,7 @@ App: `cmd/svst` (`make`, or `make PUREGO=1` without cgo). Lab tests: `make lab-t
 - **diago's REFER callback** gives a client dialog that is closed as soon as the callback returns, so the callback blocks for the whole transferred call (sipgo runs each request in its own goroutine).
 - **pion's `stun.ParseURI` drops credentials**, and diago passes only URLs, so TURN with username/password can't work through diago v0.42. Validation rejects `user:pass@` URLs instead of failing silently.
 - **sipgo joins host and port without brackets** (`Request.Destination`), so IPv6 URI hosts must be bracketed by us; parsed `sip.Uri.Host` keeps the brackets.
-- **FreeSWITCH registers IPv6 phones but can't answer IPv6 calls** in the lab ("500 Cannot Get IP Address for Session Description"); the IPv6 FreeSWITCH test is registration only. Asterisk works over IPv6 UDP and TCP.
+- **FreeSWITCH IPv6 calls** failed in the lab with "500 Cannot Get IP Address for Session Description" (sofia-sip's SOA looks for a non-loopback IPv6 address for the `o=` line when the SDP says `::1`), and each IPv6 bridge waited 5 s on a `gethostbyname()` of the dotless contact host. Fixed in the lab (December 2026) with `enable-soa=false` on `internal-ipv6` and a no-DNS `resolv.conf` for the container; FreeSWITCH IPv6 UDP and TCP calls are now tested like Asterisk's.
 - Attended transfer `Replaces` uses the pjsip orientation (`callid;to-tag=<remote>;from-tag=<local>`), and both PBXs accept it.
 
 ### Phase 4: Automation ✅ (done 2026-12-19; engine, CLI and the UI runner's back end lab-tested, the runner panel not clicked through, CI workflows not run yet)

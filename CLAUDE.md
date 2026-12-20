@@ -62,7 +62,7 @@ audio checks. See `PLAN.md` for the design and roadmap.
 - diago has no UPDATE and no headers on its 200: `requestMiddleware` (`internal/phone/calls.go`) answers UPDATE and counts session refreshes.
 - diago's `OnRefer` closes the dialog when the callback returns: keep the callback blocked for the call.
 - diago/pion drop TURN credentials: only unauthenticated TURN works.
-- FreeSWITCH lab can't answer IPv6 calls (registration works); test IPv6 calls on Asterisk.
+- FreeSWITCH IPv6 calls need `enable-soa=false` on `internal-ipv6` and the no-DNS `lab/freeswitch/resolv.conf` (lab/README.md). Bind-mounted single files keep the old inode: after `sed -i`, recreate the container.
 - FreeSWITCH loses bridged audio after a second sample-rate-changing re-INVITE: switch between 8 kHz codecs there.
 - Audio checks must require `Audio.Status == "tone"`: `HearIndex` keeps the last beacon decoded.
 - Real audio: tests must not need a sound card; use `SVST_AUDIO_BACKEND=null` (miniaudio's null backend). A non-beacon source makes Tx "off".

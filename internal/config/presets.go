@@ -25,8 +25,8 @@ func LabPresets(host string) ([]Profile, []Account, map[string]string, Workspace
 		)
 	}
 	profiles = append(profiles,
-		// Asterisk only: FreeSWITCH registers IPv6 phones but cannot answer IPv6 calls (lab/README.md).
 		Profile{ID: "lab-ast-udp6", Name: "Lab Asterisk · UDP IPv6", Server: "::1", Port: 5060, Transport: UDP, Media: MediaRTP, IPFamily: IPv6},
+		Profile{ID: "lab-fs-udp6", Name: "Lab FreeSWITCH · UDP IPv6", Server: "::1", Port: 5090, Transport: UDP, Media: MediaRTP, IPFamily: IPv6},
 		Profile{ID: "lab-ast-mtls", Name: "Lab Asterisk · TLS client certificate", Server: host, Port: 5063, Transport: TLS, Media: MediaRTP,
 			CAFile: "lab/certs/ca.crt", ClientCert: "lab/certs/client.crt", ClientKey: "lab/certs/client.key"},
 	)

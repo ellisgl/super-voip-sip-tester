@@ -45,6 +45,7 @@ services:
     volumes:
       - ./freeswitch/conf:/etc/freeswitch:ro
       - ./certs/freeswitch:/lab/tls:ro
+      - ./freeswitch/resolv.conf:/etc/resolv.conf:ro  # no DNS: see the file
     healthcheck:
       test: ["CMD-SHELL", "fs_cli -x 'sofia status' | grep -q 'RUNNING (0) (TLS)'"]
       interval: 10s
