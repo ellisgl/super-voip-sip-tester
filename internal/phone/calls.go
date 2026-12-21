@@ -353,6 +353,9 @@ func parseSessionExpires(msg headerReader) (int, string, bool) {
 			refresher = strings.ToLower(strings.TrimSpace(v))
 		}
 	}
+	if refresher != "uac" && refresher != "uas" {
+		refresher = "" // RFC 4028 knows only these two; anything else is unset (we echo it)
+	}
 	return n, refresher, true
 }
 
