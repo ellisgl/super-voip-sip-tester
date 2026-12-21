@@ -1,3 +1,6 @@
+// The gear panel: one phone's settings (connection profile, account, lines, audio,
+// emulated model). It edits local copies and saves them through Svc when you press Save;
+// the Go side then re-applies the phone and a "config" event refreshes everything.
 import { useEffect, useState } from "preact/hooks";
 import { DTMF_MODES, Svc, type Account, type ConfigView, type PhoneSlot, type PhoneState, type Profile } from "./api";
 import { AudioFields } from "./audio";
@@ -27,6 +30,8 @@ const blankProfile = (): Profile =>
     lookup: "", dnsServer: "", outboundProxy: "", ipFamily: "", tlsClientCert: "", tlsClientKey: "", tlsServerName: "", iceServers: [], iceRelayOnly: false, sessionTimer: 0 }) as Profile;
 const blankAccount = (): Account => ({ id: "", name: "", user: "", authUser: "", displayName: "", domain: "" }) as Account;
 
+// GearPanel edits one phone. slot, prof and acct are working copies; the password is
+// only sent when it was touched (pwTouched), so an empty field doesn't clear it.
 export function GearPanel(props: { cfg: ConfigView; state: PhoneState; slot: PhoneSlot; close: () => void }) {
   const { cfg, state } = props;
   const run = useAction();

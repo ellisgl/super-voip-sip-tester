@@ -1,3 +1,6 @@
+// The app's root: loads the configuration and phone states, keeps them current from the
+// Wails events ("config", "phone:state"), and lays out the phone cards and the panels
+// (gear, SIP log, scenarios, PBX console).
 import { render } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { Svc, loadConfig, loadPhones, onConfig, onPhoneState, type ConfigView, type PhoneState } from "./api";
@@ -8,6 +11,8 @@ import { SIPLogView, trackLegs } from "./siplog";
 import { ScenarioPanel } from "./scenarios";
 import { PBXPanel } from "./pbx";
 
+// App keeps the configuration, every phone's latest state (by ID) and which panel is
+// open. A one-second clock (now) drives the call timers.
 function App() {
   const [cfg, setCfg] = useState<ConfigView | null>(null);
   const [states, setStates] = useState<Record<string, PhoneState>>({});

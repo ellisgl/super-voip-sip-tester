@@ -22,6 +22,60 @@ plus diago for dialogs and media. Each connected line sends an audio **ID beacon
 listens for one, and the Manager compares what all phones hear to decide whether audio
 works in both directions.
 
+## Reading this code
+
+If Go or TypeScript is new to you, these are the idioms the code leans on, with a place
+in the code where each one shows up. Comments in the code explain *why* something is
+done; they don't explain the language.
+
+### Go
+
+- **Goroutines and their lifetimes.** `go f()` runs `f` concurrently. Every long-lived
+  goroutine here has an owner that stops it and usually waits for it:
+  `Phone.ticker` (`internal/phone/phone.go`) runs until the phone's context is
+  cancelled, and closes `done` so `Stop` can wait (`<-done`).
+- **Channels and `select`.** `select` waits on several channels at once. `Phone.ticker`
+  waits for either the context to end or the next tick. `base.emit`
+  (`internal/pbxapi/pbxapi.go`) uses `select` with `default` to send without blocking:
+  when the UI can't keep up, the event is counted as dropped instead.
+- **Closing a channel as a signal.** A closed channel never blocks a receiver, so
+  `close(done)` tells every waiter at once. The audio check's `done`, `txDone` and
+  `closed` channels (`internal/phone/media.go`) mark the receive loop, the transmit loop
+  and the recording ending.
+- **`context.Context` cancellation.** Contexts carry deadlines and cancellation down
+  call chains. Each phone has one (`p.ctx`), each registration loop and call has its own
+  child, and sipgo calls always get a deadline (sipgo has none of its own).
+- **`defer`.** It runs when the function returns, whichever way: unlocking
+  (`p.mu.Lock(); defer p.mu.Unlock()` in `Phone.State`), closing, stopping tickers.
+- **Mutexes.** Each `sync.Mutex` field says what it guards. Callbacks (a phone's
+  `notify`) run without the lock, so they can call back into the phone.
+- **Interfaces and embedding.** `pbxapi.Client` is an interface with three
+  implementations (AMI, ESL, ARI). Each embeds `base`, whose methods (`Events`, `Done`,
+  `Err`) then become the client's own.
+- **Errors.** Errors are returned, not thrown. `fmt.Errorf("…: %w", err)` wraps one with
+  context; `errors.Is(err, ErrNotFound)` (`internal/provision/fetch.go`) checks for a
+  known error through the wrapping.
+- **Build tags.** Files with `//go:build …` lines are left out of some builds: Opus
+  without cgo (`internal/codec/opus_nocgo.go`), audio devices with `noaudio`.
+
+### TypeScript and Preact
+
+- **Components** are functions that return JSX (`PhoneCard` in `frontend/src/phone.tsx`).
+  They re-render when their props or state change.
+- **`useState`** keeps a component's state between renders. The setter replaces it, or
+  takes a function of the old value (`setStates((m) => ({ ...m, [s.id]: s }))` in
+  `main.tsx`, which keeps updates in order).
+- **`useEffect`** runs after a render, for subscriptions, timers and fetches. The
+  function it returns is the cleanup: `PBXPanel` (`pbx.tsx`) unsubscribes from the
+  "pbx" event there, and the scenario editor cancels its pending check timer
+  (`scenarios.tsx`).
+- **`useRef`** holds a value that survives renders without causing one: the last SIP log
+  sequence number fetched (`siplog.tsx`), a scroll position, a DOM element.
+- **Talking to Go.** `frontend/bindings/` is generated from the Go service (`make
+  bindings`); `src/api.ts` wraps it as `Svc`. Go pushes changes as Wails events
+  (`onPhoneState`, `onConfig`, `onPBX`, `onScenarioRun`); the components subscribe in a
+  `useEffect`.
+
 ## Directory structure
 
 ```
@@ -358,10 +412,43 @@ Some practical points:
 - **The probe:** `make -C lab probe ARGS="-pbx asterisk -filter webrtc -v"` runs the
   register and call matrix without the app. It is the quickest way to check whether a
   problem is in our code or in the lab.
+- **Profiling:** set `SVST_PPROF=localhost:6060` (loopback addresses only) for the app
+  or svst-cli, then `go tool pprof http://localhost:6060/debug/pprof/profile?seconds=30`
+  (or `/heap`, `/goroutine?debug=1`). See *Performance* below for what was measured.
 - **Known traps:** the *Gotchas* section of [CLAUDE.md](../CLAUDE.md) and §8 of
   [PLAN.md](../PLAN.md) list the sipgo, diago and PBX quirks found so far, with the
   workarounds. Read them before you debug something odd in transfers, hold, WebRTC,
   IPv6 or DTMF.
+
+## Performance
+
+Measured in Phase 8 (2026-12-20, one laptop, Asterisk lab, Opus calls), with
+`SVST_PPROF` and Go benchmarks (`go test -bench Detector ./internal/tone`):
+
+- **The example scenarios** (`make scenarios`) are I/O-bound: the process used 4% of one
+  core. Libopus (through cgo) was the largest part, then the tone detectors.
+- **16 phones in 8 calls** with the beacon check: 23% of one core before the fix. The
+  Goertzel filters behind the beacon and in-band DTMF detectors (`tone.Power`) took 40%
+  of that.
+  - The fix (`internal/tone/goertzel.go`): coefficients computed once, each block
+    converted to float once, and four filters run at once over it. One Goertzel filter
+    is a chain where each step waits for the last, so four chains keep the CPU busy.
+    Results are identical (tested against `Power`).
+  - Per second of received audio: beacon detector 2.33 → 0.86 ms at 48 kHz (2.7×), 0.39
+    → 0.14 ms at 8 kHz; DTMF detector 1.34 → 0.37 ms at 48 kHz (3.6×), 0.22 → 0.06 ms at
+    8 kHz. No allocations.
+  - With 16 phones the filters went from 2.32 s to 0.64 s of CPU in a 25 s profile.
+    Libopus is now most of what is left.
+- **UI renders.** Every phone update and every clock tick re-rendered every card. Now
+  `PhoneCard` is memoized (`sameCard` in `frontend/src/phone.tsx` lists what a card
+  depends on). Measured by the UI test (two phones): 2 → 0 card renders/s while idle, 10
+  → 6 in a call. Each phone in a call sends about 2 updates a second, so 16 phones in
+  calls go from about 528 to about 48 card renders/s.
+- **Not changed:**
+  - `Beacon.Fill` calls `math.Sin` per sample (about 0.1% of a core per phone). A
+    rotating phasor would be faster, but it would change the beacon we send.
+  - The PBX console re-renders up to 3000 event rows per batch: a candidate if a busy
+    PBX makes the console slow, not measured yet.
 
 ## Dependencies
 

@@ -1,3 +1,6 @@
+// Real-audio settings for a phone (the gear panel's Audio section): what a line sends
+// (beacon, silence, a WAV file, a microphone), playback and recording. Device lists come
+// from the Go side (Svc.AudioDevices).
 import { useEffect, useState } from "preact/hooks";
 import { Svc, type PhoneSlot } from "./api";
 import { useAction } from "./ui";
@@ -22,6 +25,7 @@ export function sourceLabel(src: string | undefined): string {
   return "";
 }
 
+// Default audio settings: send the beacon, no devices, no recording.
 export function blankAudio(): AudioSettings {
   return { source: "", wavFile: "", input: "", speaker: false, output: "", record: false, recordDir: "" } as AudioSettings;
 }

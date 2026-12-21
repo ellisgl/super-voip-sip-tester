@@ -1,3 +1,6 @@
+// The scenario panel: pick or edit a YAML scenario file, check it as you type, run it
+// and follow the results step by step (Svc.RunScenarios; progress comes as a
+// "scenario:run" event), export reports.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Svc, normRun, onScenarioRun, type ScenarioCheck, type ScenarioFile, type ScenarioResult, type ScenarioRun, type StepResult } from "./api";
 import { useAction, useUI } from "./ui";
@@ -21,6 +24,8 @@ const kept = { file: "", builtin: false, text: NEW_TEXT };
 
 const ICON: Record<string, string> = { pass: "✓", fail: "✗", error: "✗", running: "●", pending: "○", skip: "–" };
 
+// ScenarioPanel keeps the open file, its text (and the saved text, to show unsaved
+// changes), the check result, the scenarios picked to run and the run's state.
 export function ScenarioPanel(props: { close: () => void }) {
   const run = useAction();
   const ui = useUI();
@@ -212,6 +217,7 @@ export function ScenarioPanel(props: { close: () => void }) {
   );
 }
 
+// ResultView is one scenario's result; failed ones start open.
 function ResultView(props: { r: ScenarioResult; onLine: (l: number) => void }) {
   const { r } = props;
   const [open, setOpen] = useState(r.status !== "pass");
@@ -242,6 +248,7 @@ function ResultView(props: { r: ScenarioResult; onLine: (l: number) => void }) {
   );
 }
 
+// StepView is one step's line; clicking it jumps to the step in the editor.
 function StepView(props: { s: StepResult; onLine: (l: number) => void }) {
   const { s } = props;
   return (

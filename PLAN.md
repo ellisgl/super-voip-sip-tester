@@ -948,9 +948,11 @@ No numeric target: profile the usual workloads and fix what stands out.
   localhost with a Host guard; recordings, scenario saves and exports can't be steered
   elsewhere; goroutines end with their call or phone. Deps: gobwas/ws v1.6.1, pion/rtcp
   v1.2.21. What stays: `SECURITY.md` (Known limits).
-- [ ] **8e Comments, Go:** package/file/exported docs, "why" comments; the doc-comment test
-- [ ] **8f Comments, frontend + guide:** TS comments; "Reading this code" in the developer guide
-- [ ] **8g Profiling and optimizations:** pprof hook, benchmarks, fixes with numbers
+- [x] **8e Comments, Go:** package/file/exported docs, "why" comments; the doc-comment test
+- [x] **8f Comments, frontend + guide:** TS comments; "Reading this code" in the developer guide
+- [x] **8g Profiling and optimizations:** pprof hook, benchmarks, fixes with numbers.
+  Goertzel bank (detectors 2.7–3.6× faster), memoized phone cards; numbers in the
+  developer guide (Performance)
 - [ ] **8h Release:** full test runs, tag `v1.2.0-beta.2`
 
 Each step is one or more PRs. 8a comes first, so everything after it goes through PRs.
