@@ -15,6 +15,7 @@ import (
 	"github.com/EllisGL/super-voip-sip-tester/frontend"
 	"github.com/EllisGL/super-voip-sip-tester/internal/app"
 	"github.com/EllisGL/super-voip-sip-tester/internal/phone"
+	"github.com/EllisGL/super-voip-sip-tester/internal/profiling"
 )
 
 func init() {
@@ -47,6 +48,11 @@ func main() {
 	}
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
 	slog.SetDefault(logger)
+	if addr, err := profiling.Start(); err != nil {
+		fmt.Fprintf(os.Stderr, "svst: %v\n", err)
+	} else if addr != "" {
+		fmt.Fprintf(os.Stderr, "pprof: http://%s/debug/pprof/\n", addr)
+	}
 
 	assets, err := fs.Sub(frontend.Assets, "dist")
 	if err != nil {

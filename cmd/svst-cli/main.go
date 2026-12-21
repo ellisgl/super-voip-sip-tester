@@ -28,6 +28,7 @@ import (
 
 	"github.com/EllisGL/super-voip-sip-tester/internal/app"
 	"github.com/EllisGL/super-voip-sip-tester/internal/config"
+	"github.com/EllisGL/super-voip-sip-tester/internal/profiling"
 	"github.com/EllisGL/super-voip-sip-tester/internal/scenario"
 	"github.com/EllisGL/super-voip-sip-tester/internal/siplog"
 )
@@ -174,6 +175,11 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 	}
 	logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: level}))
 	slog.SetDefault(logger)
+	if addr, err := profiling.Start(); err != nil {
+		fmt.Fprintf(stderr, "svst-cli: %v\n", err)
+	} else if addr != "" {
+		fmt.Fprintf(stderr, "pprof: http://%s/debug/pprof/\n", addr)
+	}
 
 	store, cleanup, err := openStore(o, stderr)
 	if err != nil {
