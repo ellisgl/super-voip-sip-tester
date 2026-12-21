@@ -54,6 +54,7 @@ type Phone struct {
 	st        State
 	lines     []*line
 	running   bool
+	closed    bool // removed: Close was called, Start refuses
 	ua        *sipgo.UserAgent
 	dg        *diago.Diago
 	reg       *diago.RegisterTransaction
@@ -172,6 +173,10 @@ func (p *Phone) changed() {
 // its result shows up in the state.
 func (p *Phone) Start() error {
 	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return ErrClosed
+	}
 	if p.running {
 		p.mu.Unlock()
 		return nil
@@ -181,6 +186,10 @@ func (p *Phone) Start() error {
 	// DNS may take a while: resolve without holding the lock.
 	rt, err := resolveRoute(context.Background(), pr, domain)
 	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return ErrClosed
+	}
 	if p.running {
 		p.mu.Unlock()
 		return nil
@@ -499,6 +508,7 @@ func (p *Phone) Stop() {
 		return
 	}
 	lines := append([]*line(nil), p.lines...)
+	id := p.s.Slot.ID
 	p.mu.Unlock()
 
 	var wg sync.WaitGroup
@@ -510,7 +520,7 @@ func (p *Phone) Stop() {
 	p.stopSubs()
 	p.Unregister()
 
-	siplog.Install().Unregister(p.s.Slot.ID)
+	siplog.Install().Unregister(id)
 	p.mu.Lock()
 	p.running = false
 	p.cancel()
@@ -524,6 +534,19 @@ func (p *Phone) Stop() {
 		_ = ua.Close()
 	}
 	p.changed()
+}
+
+// ErrClosed: the phone was removed (Close); it doesn't start again.
+var ErrClosed = errors.New("phone removed")
+
+// Close stops the phone for good. A Start or Apply already on its way (a check-sync
+// re-provisioning, which fetches files first) then fails instead of bringing a removed
+// phone back to life.
+func (p *Phone) Close() {
+	p.mu.Lock()
+	p.closed = true
+	p.mu.Unlock()
+	p.Stop()
 }
 
 // Apply replaces the settings: stop (unregister, close the transport), rebuild, register.

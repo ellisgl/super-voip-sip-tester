@@ -152,7 +152,7 @@ jobs:
 
       - name: Lab logs
         if: failure()
-        run: docker compose -f lab/compose.yaml logs --tail=300
+        run: docker compose -f lab/compose.yaml logs --tail=2000
 
       - uses: actions/upload-artifact@v4
         if: always()
