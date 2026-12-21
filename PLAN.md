@@ -965,7 +965,7 @@ Each step is one or more PRs. 8a comes first, so everything after it goes throug
 - `main`: PR + all CI jobs green, no approval required, the owner can bypass.
 - Optimizations: profile and fix, no numeric target.
 
-### Phase 9: a11y checks and fixes v1.2.0-beta.3
+### Phase 9: a11y checks and fixes (shipped in v1.2.0)
 
 Planned 2026-12-20. Make the app usable by keyboard and screen reader, and readable for
 people who need more contrast, larger text or less motion. Target: **WCAG 2.2 AA**.
@@ -1055,11 +1055,11 @@ preset and run a command; switch theme and text size. Note what Orca reads at ea
 - [x] **9e Motion and text size:** reduced motion; `rem` and the UI scale setting
   (`[display]` in config.toml; no sideways scroll at 200%, checked in the UI test)
 - [x] **9f Keyboard shortcuts:** the shortcuts, the "?" list, the off switch (Alt+…)
-- [ ] **9g Gate and docs:** done except the Orca walkthrough (by hand, to record in the PR).
+- [x] **9g Gate and docs:** Orca walkthrough done by hand 2026-12-21: OK for now, issues to be raised as found.
   Result: 0 axe violations over 63 scans (both themes), 23 UI checks. axe violations now fail the UI test (CI); the Orca
   walkthrough; user and developer guide; screenshots refreshed (`make docs-shots`, both
   themes where useful)
-- [ ] **9h Release:** full test runs, tag `v1.2.0-beta.3`
+- [x] **9h Release:** full test runs passed; tagged `v1.2.0` (a normal release, not beta.3)
 
 Each step is a branch and a PR with green CI, as in Phase 8.
 
