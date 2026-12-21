@@ -59,6 +59,11 @@ export interface PBXConnView {
     "hasPassword": boolean;
     "connected": boolean;
     "error": string;
+
+    /**
+     * security: no TLS, certificate not checked
+     */
+    "warning"?: string;
 }
 
 export interface PBXEvent {

@@ -29,6 +29,7 @@ type PBXConnView struct {
 	HasPassword bool           `json:"hasPassword"`
 	Connected   bool           `json:"connected"`
 	Error       string         `json:"error"`
+	Warning     string         `json:"warning,omitempty"` // security: no TLS, certificate not checked
 }
 
 type PBXEvent struct {
@@ -79,6 +80,23 @@ func (m *Manager) labHost() string {
 	return "127.0.0.1"
 }
 
+// pbxWarning says what a connection exposes: the password and commands in the clear
+// (a remote host without TLS) or to anyone in between (TLS without verification).
+func pbxWarning(c config.PBXConn) string {
+	if ip := net.ParseIP(c.Host); c.Host == "localhost" || (ip != nil && ip.IsLoopback()) {
+		return ""
+	}
+	switch {
+	case c.Kind == config.PBXESL:
+		return "The event socket has no TLS: the password and commands cross the network in the clear. Use a trusted network or an SSH tunnel."
+	case !c.TLS:
+		return "No TLS: the password and commands cross the network in the clear."
+	case c.Insecure:
+		return "The certificate is not verified: anyone in between can read the password."
+	}
+	return ""
+}
+
 // pbxConn finds a connection (saved or preset) and its password.
 func (m *Manager) pbxConn(id string) (config.PBXConn, string, error) {
 	presets, pws := config.LabPBXConns(m.labHost())
@@ -111,7 +129,7 @@ func (m *Manager) PBXConnections() []PBXConnView {
 		if c.Preset {
 			c.AllowChanges = st.allow[c.ID]
 		}
-		v := PBXConnView{Conn: c, HasPassword: c.Preset, Error: st.errors[c.ID]}
+		v := PBXConnView{Conn: c, HasPassword: c.Preset, Error: st.errors[c.ID], Warning: pbxWarning(c)}
 		if !c.Preset {
 			pw, err := m.store.Secrets().Get(config.PBXSecretID(c.ID))
 			v.HasPassword = err == nil && pw != ""

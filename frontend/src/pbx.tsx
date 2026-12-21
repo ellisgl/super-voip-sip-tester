@@ -159,6 +159,7 @@ export function PBXPanel(props: { cfg: ConfigView; phones: PhoneState[]; close: 
                 {!view.conn.preset && <button class="danger" onClick={remove}>Delete</button>}
               </div>
               {state(view).error && <div class="bad small">{state(view).error}</div>}
+              {view.warning && <div class="warn small">⚠ {view.warning}</div>}
               {!view.hasPassword && !view.conn.preset && <div class="warn small">No password stored for this connection.</div>}
 
               <div class="seg">

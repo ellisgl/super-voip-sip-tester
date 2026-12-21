@@ -114,6 +114,9 @@ func (p *Phone) setSettingsLocked(s Settings) {
 		AutoAnswer: s.Slot.AutoAnswer,
 		EarlyMedia: s.Slot.EarlyMedia,
 	}
+	if pr.Insecure && (pr.Transport == config.TLS || pr.Transport == config.WSS) {
+		p.st.Connection += " · ⚠ certificate not verified"
+	}
 	p.setupEmulationLocked()
 }
 
