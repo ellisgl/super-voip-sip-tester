@@ -3,7 +3,7 @@
 // actions call the Go side through Svc.
 import { sourceLabel } from "./audio";
 import { memo } from "preact/compat";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { DTMF_MODES, Svc, type Audio, type ConfigView, type Line, type PhoneState, type Route } from "./api";
 import { useAction, useUI } from "./ui";
 import { KeyPanel } from "./emu";
@@ -35,7 +35,7 @@ function regBadge(p: PhoneState): { cls: string; text: string } {
 
 // lineName names the phone whose ID tone was heard (tones repeat every 14 phones),
 // with its line when known: "Phone 2 L1", or "tone #N" for no phone of ours.
-function lineName(phones: PhoneState[], index: number, line: number): string {
+export function lineName(phones: PhoneState[], index: number, line: number): string {
   const who = phones.find((p) => p.index % 14 === index % 14);
   const name = who ? who.name : `tone #${index + 1}`;
   return line >= 0 ? `${name} L${line + 1}` : name;
@@ -110,6 +110,12 @@ export function routeText(r: Route | null | undefined): string {
   return `${r.mode === "proxy" ? "via proxy" : "DNS"} → ${r.using}`;
 }
 
+// STATUS_WORD is a line state in words, for line keys and screen readers.
+export const STATUS_WORD: Record<string, string> = {
+  idle: "idle", dialing: "calling", ringback: "ringing out", ringing: "incoming", answering: "answering",
+  connected: "in call", held: "on hold", ending: "hanging up",
+};
+
 const mosClass = (m: number) => (m >= 4 ? "ok" : m >= 3.6 ? "warn" : "bad");
 
 // cardRenders counts PhoneCard renders, for the UI test's render-rate measurement
@@ -126,6 +132,8 @@ type CardProps = {
   now: number;
   onGear: () => void;
   onLog: (callId: string) => void;
+  onFocus?: () => void; // the card (or something in it) got the focus: it is the selected phone
+  current?: boolean;
 };
 
 // PhoneCard re-renders only when something it shows changed (PLAN.md 8.4): before, every
@@ -138,7 +146,7 @@ export const PhoneCard = memo(PhoneCardView, sameCard);
 // its calls are connected to (diagnostics); and the clock only while one of its lines shows a timer. onGear and
 // onLog are new functions on each render but always do the same for this phone.
 export function sameCard(a: CardProps, b: CardProps): boolean {
-  if (a.state !== b.state || a.cfg !== b.cfg || roster(a.phones) !== roster(b.phones)) return false;
+  if (a.state !== b.state || a.cfg !== b.cfg || a.current !== b.current || roster(a.phones) !== roster(b.phones)) return false;
   for (const l of b.state.lines) {
     if (!l.peer) continue;
     // Diagnostics shows the DTMF digits the peer's line received, nothing else of it.
@@ -185,10 +193,13 @@ function PhoneCardView(props: CardProps) {
   const call = async (target: string) => {
     target = target.trim();
     if (!target) return;
+    // The number field is disabled during the call: keep the keyboard focus in the card.
+    const fromField = (document.activeElement as HTMLElement | null)?.dataset.shortcut === "dial";
     const used = await run(() => Svc.Dial(p.id, lineIdx, target));
     if (used !== undefined) {
       setSel(used);
       setDial("");
+      if (fromField) setTimeout(() => document.querySelector<HTMLElement>(`#card-${p.id} [data-shortcut="hangup"]`)?.focus(), 50);
     }
   };
   const sendDTMF = (digits: string) => run(() => Svc.SendDTMF(p.id, lineIdx, digits, dtmfMode));
@@ -210,20 +221,37 @@ function PhoneCardView(props: CardProps) {
 
   const others = phones.filter((o) => o.id !== p.id);
 
+  // When a call ends, the focused Hang up / Hold button is disabled and the browser drops
+  // the focus to the page: put it on the number field instead (2.4.3).
+  useEffect(() => {
+    if (active) return;
+    const el = document.activeElement as HTMLButtonElement | null;
+    const card = document.getElementById(`card-${p.id}`);
+    if (el === document.body || (el && card?.contains(el) && el.disabled)) {
+      if (el === document.body && !card?.dataset.lastFocus) return;
+      card?.querySelector<HTMLElement>('[data-shortcut="dial"]')?.focus();
+    }
+  }, [active]);
+
   return (
-    <section id={`card-${p.id}`} class={`card ${ringing ? "ringing" : ""}`}>
+    <section id={`card-${p.id}`} class={`card ${ringing ? "ringing" : ""} ${props.current ? "current" : ""}`} aria-labelledby={`name-${p.id}`} tabIndex={-1} onFocusIn={(e) => { (e.currentTarget as HTMLElement).dataset.lastFocus = "1"; props.onFocus?.(); }}
+      onFocusOut={(e) => {
+        // Focus moved somewhere else (not dropped to nowhere): this card no longer had it last.
+        const to = e.relatedTarget as Node | null;
+        if (to && !(e.currentTarget as HTMLElement).contains(to)) delete (e.currentTarget as HTMLElement).dataset.lastFocus;
+      }}>
       <div class="card-head">
         <div class="title">
-          <span class="tone-dot" title={`Beacon ${p.toneHz} Hz`} style={{ background: toneColor(p.index) }} />
-          <strong>{p.name}</strong>
+          <span class="tone-dot" aria-hidden="true" title={`Beacon ${p.toneHz} Hz`} style={{ background: toneColor(p.index) }} />
+          <h2 class="card-name" id={`name-${p.id}`}>{p.name}</h2>
           {p.emulation && <span class="model-badge" title={`${p.emulation.userAgent}\nMAC ${p.emulation.mac}\n${p.emulation.setup === "provisioned" ? "Provisioned" : "Manual setup"}`}>{p.emulation.name}</span>}
           <span class="muted">{p.identity}</span>
         </div>
         <div class="head-buttons">
-          <button class={`icon ${diag ? "on" : ""}`} title="Diagnostics" onClick={() => setDiag(!diag)}>📊</button>
-          <button class="icon" title="SIP log" onClick={() => props.onLog(line.callId ?? "")}>☰</button>
-          <button class={`icon ${online ? "on" : ""}`} title={online ? "Disconnect" : "Connect"} onClick={power}>⏻</button>
-          <button class="icon" title="Settings" onClick={props.onGear}>⚙</button>
+          <button class={`icon ${diag ? "on" : ""}`} title="Diagnostics" aria-label={`Diagnostics, ${p.name}`} aria-pressed={diag} onClick={() => setDiag(!diag)}>📊</button>
+          <button class="icon" title="SIP log" aria-label={`SIP log, ${p.name}`} onClick={() => props.onLog(line.callId ?? "")}>☰</button>
+          <button class={`icon ${online ? "on" : ""}`} title={online ? "Disconnect" : "Connect"} aria-label={`${online ? "Disconnect" : "Connect"} ${p.name}`} onClick={power}>⏻</button>
+          <button class="icon" title="Settings" data-shortcut="gear" aria-label={`Settings, ${p.name}`} onClick={props.onGear}>⚙</button>
         </div>
       </div>
       <div class={`badge ${badge.cls}`} title={badge.text}>{badge.text}</div>
@@ -259,9 +287,9 @@ function PhoneCardView(props: CardProps) {
         {line.recording && (
           <div class="lcd-small">
             {active ? "● Recording " : "Recorded "}
-            <a href="#" class="rec-link" title={line.recording} onClick={(e) => { e.preventDefault(); run(() => Svc.ShowFile(line.recording!)); }}>
+            <button class="plain rec-link" title={`Show ${line.recording} in the file manager`} onClick={() => run(() => Svc.ShowFile(line.recording!))}>
               {line.recording.split(/[\\/]/).pop()}
-            </a>
+            </button>
           </div>
         )}
         {!active && line.last && <div class="lcd-small">Last call: {line.last}</div>}
@@ -269,10 +297,12 @@ function PhoneCardView(props: CardProps) {
 
       {p.emulation && <KeyPanel state={p} onLine={setSel} />}
 
-      <div class="lines">
+      <div class="lines" role="group" aria-label="Lines">
         {p.lines.map((l) => (
-          <button key={l.index} class={`line-key ${l.index === lineIdx ? "sel" : ""}`} onClick={() => setSel(l.index)} title={l.status}>
-            <span class={`led ${l.status}`} />L{l.index + 1}
+          <button key={l.index} class={`line-key ${l.index === lineIdx ? "sel" : ""}`} onClick={() => setSel(l.index)} title={l.status}
+            aria-pressed={l.index === lineIdx} aria-label={`L${l.index + 1} ${STATUS_WORD[l.status] ?? l.status}`}>
+            <span class={`led ${l.status}`} aria-hidden="true" />L{l.index + 1}
+            {l.status !== "idle" && l.index !== lineIdx && <span class="line-word"> {STATUS_WORD[l.status] ?? l.status}</span>}
           </button>
         ))}
         <label class="auto" title="Answer incoming calls automatically">
@@ -287,31 +317,34 @@ function PhoneCardView(props: CardProps) {
 
       <form class="dial" onSubmit={(e) => { e.preventDefault(); if (!active) call(dial); }}>
         <input
+          aria-label={`Number to dial, ${p.name}`}
+          data-shortcut="dial"
           placeholder={inCall ? "Dialpad sends DTMF" : "Number or sip:uri"}
           value={dial}
           disabled={inCall}
           onInput={(e) => setDial((e.target as HTMLInputElement).value)}
         />
-        {dial && !inCall && <button type="button" class="icon" title="Clear" onClick={() => setDial("")}>⌫</button>}
+        {dial && !inCall && <button type="button" class="icon" title="Clear" aria-label="Clear the number" onClick={() => setDial("")}>⌫</button>}
       </form>
 
-      <div class="pad">
+      <div class="pad" role="group" aria-label={inCall ? "Dialpad (sends DTMF)" : "Dialpad"}>
         {KEYS.map((k) => (
-          <button key={k} onClick={() => key(k)}>{k}</button>
+          <button key={k} aria-label={k === "*" ? "star" : k === "#" ? "pound" : k} onClick={() => key(k)}>{k}</button>
         ))}
       </div>
 
       <div class="actions">
         {line.status === "ringing" ? (
-          <button class="go" onClick={() => run(() => Svc.Answer(p.id, lineIdx))}>Answer</button>
+          <button class="go" data-shortcut="answer" onClick={() => run(() => Svc.Answer(p.id, lineIdx))}>Answer</button>
         ) : (
           <button class="go" disabled={active || !dial.trim() || p.reg === "offline"} onClick={() => call(dial)}>Call</button>
         )}
-        <button class="stop" disabled={!active} onClick={() => run(() => Svc.Hangup(p.id, lineIdx))}>
+        <button class="stop" data-shortcut="hangup" disabled={!active} onClick={() => run(() => Svc.Hangup(p.id, lineIdx))}>
           {line.status === "ringing" ? "Decline" : "Hang up"}
         </button>
         <button
           disabled={!inCall || webrtc}
+          data-shortcut="hold"
           title={webrtc ? "Hold is not supported on WebRTC calls yet" : ""}
           onClick={() => run(() => Svc.Hold(p.id, lineIdx, line.status !== "held"))}
         >
@@ -331,7 +364,7 @@ function PhoneCardView(props: CardProps) {
       )}
 
       {ringing && ringing.index !== lineIdx && (
-        <button class="ring-alert" onClick={() => setSel(ringing.index)}>Incoming on L{ringing.index + 1}: {prettyRemote(ringing.remote)}</button>
+        <button class="ring-alert" data-shortcut="ring" onClick={() => setSel(ringing.index)}>Incoming on L{ringing.index + 1}: {prettyRemote(ringing.remote)}</button>
       )}
 
       {diag && (
@@ -341,13 +374,13 @@ function PhoneCardView(props: CardProps) {
       )}
 
       {others.length > 0 && (
-        <div class="quick">
-          <span class="muted">Call</span>
+        <div class="quick" role="group" aria-label="Quick dial">
+          <span class="muted" aria-hidden="true">Call</span>
           {others.map((o) => {
             const user = o.identity.split("@")[0];
             return (
-              <button key={o.id} disabled={p.reg === "offline"} title={`Dial ${user}`} onClick={() => call(user)}>
-                <span class="tone-dot" style={{ background: toneColor(o.index) }} />
+              <button key={o.id} disabled={p.reg === "offline"} title={`Dial ${user}`} aria-label={`Call ${o.name} (${user})`} onClick={() => call(user)}>
+                <span class="tone-dot" aria-hidden="true" style={{ background: toneColor(o.index) }} />
                 {o.name}
               </button>
             );
@@ -410,13 +443,13 @@ function Diagnostics(props: {
         </tbody>
       </table>
       <div class="diag-dtmf">
-        <select value={props.dtmfMode} onChange={(e) => props.setDtmfMode((e.target as HTMLSelectElement).value)} title="How the dialpad sends DTMF">
+        <select aria-label="DTMF method" value={props.dtmfMode} onChange={(e) => props.setDtmfMode((e.target as HTMLSelectElement).value)} title="How the dialpad sends DTMF">
           {DTMF_MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <button disabled={line.status !== "connected"} onClick={props.onTest} title={`Send ${DTMF_TEST}`}>Test DTMF</button>
       </div>
       <div class="diag-dtmf">
-        <select value={codec} onChange={(e) => setCodec((e.target as HTMLSelectElement).value)} title="Codec to switch to">
+        <select aria-label="Codec to switch to" value={codec} onChange={(e) => setCodec((e.target as HTMLSelectElement).value)} title="Codec to switch to">
           <option value="">same codecs (refresh)</option>
           {props.codecs.map((c) => <option key={c} value={c}>switch to {c.toUpperCase()}</option>)}
         </select>

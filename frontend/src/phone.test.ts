@@ -61,3 +61,56 @@ test("sameCard: re-render only for what the card shows", () => {
   (bc3.lines[0] as unknown as { dtmf: { rfc4733: string } }).dtmf.rfc4733 = "5";
   expect(sameCard(props(ac, [ac, bc], 1000), props(ac, [ac, bc3], 1000))).toBe(false);
 });
+
+test("phoneNews: what a screen reader hears", async () => {
+  const { phoneNews } = await import("./announce");
+  const line = (status: string, extra: object = {}) => ({ index: 0, status, remote: '"Bob" <sip:1002@lab>', dtmf: { rfc4733: "", inband: "", info: "" }, ...extra });
+  const st = (reg: string, lines: object[]) => ({ id: "a", name: "Phone 1", index: 0, reg, lines }) as unknown as PhoneState;
+  const p2 = { id: "b", name: "Phone 2", index: 1, lines: [] } as unknown as PhoneState;
+  const texts = (a: PhoneState | undefined, b: PhoneState) => phoneNews(a, b, [b, p2]).map((n) => `${n.urgent ? "!" : ""}${n.text}`);
+
+  expect(texts(undefined, st("registered", [line("idle")]))).toEqual([]);
+  expect(texts(st("registering", [line("idle")]), st("registered", [line("idle")]))).toEqual(["Phone 1 registered"]);
+  expect(texts(st("registered", [line("idle")]), st("registered", [line("ringing")]))).toEqual(["!Phone 1: incoming call from Bob (1002)"]);
+  expect(texts(st("registered", [line("ringing")]), st("registered", [line("connected")]))).toEqual(["Phone 1: connected to Bob (1002)"]);
+  const heard = line("connected", { audio: { status: "tone", hearIndex: 1, hearLine: 0, hearOwn: false, tx: "ok", txBy: "Phone 2 L1" } });
+  expect(texts(st("registered", [line("connected", { audio: { status: "waiting", tx: "" } })]), st("registered", [heard]))).toEqual([
+    "Phone 1: hears Phone 2 L1", "Phone 1: heard by Phone 2 L1",
+  ]);
+  // Packet counts change all the time: nothing new to say.
+  expect(texts(st("registered", [heard]), st("registered", [{ ...heard }]))).toEqual([]);
+  expect(texts(st("registered", [line("connected")]), st("registered", [line("idle")]))).toEqual(["Phone 1: call ended"]);
+});
+
+test("Announcer: rate-limited, urgent goes at once", async () => {
+  const { Announcer, ANNOUNCE_MS } = await import("./ui");
+  let t = 10_000;
+  const said: string[] = [];
+  const a = new Announcer((text, urgent) => said.push(`${urgent ? "!" : ""}${text}`), () => t);
+  a.announce("one");
+  a.announce("two");
+  a.announce("two");
+  a.announce("ring", true);
+  expect(said).toEqual(["one", "!ring"]);
+  t += ANNOUNCE_MS;
+  await new Promise((r) => setTimeout(r, ANNOUNCE_MS + 50));
+  expect(said).toEqual(["one", "!ring", "two"]);
+});
+
+test("shortcuts need Alt alone", async () => {
+  const { shortcutFor } = await import("./display");
+  const k = (code: string, m: Partial<{ altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }> = {}) =>
+    shortcutFor({ altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, code, ...m });
+  expect(k("KeyA")).toBeNull();
+  expect(k("KeyA", { altKey: true })).toBe("KeyA");
+  expect(k("KeyA", { altKey: true, ctrlKey: true })).toBeNull();
+  expect(k("KeyZ", { altKey: true })).toBeNull();
+});
+
+test("display settings: empty follows the system", async () => {
+  const { resolved } = await import("./display");
+  const none = { theme: "", motion: "", scale: 0, noShortcuts: false };
+  expect(resolved(none, true, false)).toEqual({ theme: "light", motion: "full", scale: 100 });
+  expect(resolved(none, false, true)).toEqual({ theme: "dark", motion: "reduce", scale: 100 });
+  expect(resolved({ ...none, theme: "dark", motion: "full", scale: 150 }, true, true)).toEqual({ theme: "dark", motion: "full", scale: 150 });
+});

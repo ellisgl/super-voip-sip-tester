@@ -58,7 +58,7 @@ ui-test: server
 	scripts/ui-test.sh
 
 # Refresh the README screenshots from a UI test run.
-DOC_SHOTS := 01b-call 02-call-diagnostics 04-gear 04b-gear-audio 07-scenarios-results 09-main-narrow 04c-gear-model 04d-keypanel 11-pbx-events 12-pbx-ari
+DOC_SHOTS := 01b-call 02-call-diagnostics 04-gear 04b-gear-audio 07-scenarios-results 09-main-narrow 04c-gear-model 04d-keypanel 11-pbx-events 12-pbx-ari 14-display 15-main-light
 docs-shots: ui-test
 	mkdir -p docs/screenshots
 	for s in $(DOC_SHOTS); do cp bin/ui-shots/$$s.png docs/screenshots/; done
@@ -89,7 +89,7 @@ test: frontend/node_modules
 	go run ./cmd/svst-cli check scenarios
 	$(GOENV) go vet $(GOTAGS) ./cmd/svst
 	@test -z "$$(gofmt -l cmd internal)" || (gofmt -l cmd internal; exit 1)
-	cd frontend && $(BUN) x tsc --noEmit -p . && $(BUN) test
+	cd frontend && $(BUN) x tsc --noEmit -p . && $(BUN) test && $(BUN) scripts/contrast.ts --strict
 
 lab-test:
 	SVST_LAB=1 go test -race -p 1 ./internal/phone ./internal/app ./internal/pbxapi -run TestLab -count=1  # -p 1: both use the same lab extensions

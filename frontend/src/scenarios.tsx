@@ -3,7 +3,7 @@
 // "scenario:run" event), export reports.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Svc, normRun, onScenarioRun, type ScenarioCheck, type ScenarioFile, type ScenarioResult, type ScenarioRun, type StepResult } from "./api";
-import { useAction, useUI } from "./ui";
+import { Drawer, useAction, useUI } from "./ui";
 
 const NEW_TEXT = `name: My test
 phones:
@@ -120,17 +120,19 @@ export function ScenarioPanel(props: { close: () => void }) {
     pass: done.filter((r) => r.status === "pass").length,
     fail: done.filter((r) => r.status !== "pass").length,
   }), [state]);
+  // Announce the end of a run (and each scenario that fails) to screen readers.
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (wasRunning.current && !state.running) ui.announce(`Scenario run finished: ${sum.pass} passed${sum.fail ? `, ${sum.fail} failed` : ""}`);
+    if (!wasRunning.current && state.running) ui.announce(`Running ${state.total} scenario${state.total === 1 ? "" : "s"}`);
+    wasRunning.current = state.running;
+  }, [state.running]);
 
   return (
-    <div class="drawer-back" onClick={props.close}>
-      <aside class="drawer wide scen" onClick={(e) => e.stopPropagation()}>
-        <div class="drawer-head">
-          <h2>▶ Scenarios</h2>
-          <button class="icon" onClick={props.close} title="Close">✕</button>
-        </div>
+    <Drawer title={<>▶ Scenarios</>} close={props.close} class="wide scen">
 
         <div class="log-tools">
-          <select value={file} onChange={(e) => open((e.target as HTMLSelectElement).value)}>
+          <select aria-label="Scenario file" value={file} onChange={(e) => open((e.target as HTMLSelectElement).value)}>
             {!file && <option value="">(new file)</option>}
             <optgroup label="Examples (lab)">
               {files.filter((f) => f.builtin).map((f) => <option key={f.name} value={f.name}>{f.name}</option>)}
@@ -151,12 +153,14 @@ export function ScenarioPanel(props: { close: () => void }) {
 
         <div class="scen-body">
           <div class="scen-edit">
-            <textarea ref={editor} class="code" spellcheck={false} value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
+            <textarea ref={editor} aria-label="Scenario file (YAML)" class="code" spellcheck={false} value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
             {check.errors.length > 0 ? (
-              <div class="scen-errors">
+              <div class="scen-errors" role="alert">
                 {check.errors.map((e) => {
                   const m = e.match(/line (\d+)/);
-                  return <div key={e} class={m ? "link" : ""} onClick={() => m && jumpTo(Number(m[1]))}>✗ {e}</div>;
+                  return m
+                    ? <div key={e}><button class="plain link" title="Go to this line" onClick={() => jumpTo(Number(m[1]))}>✗ {e}</button></div>
+                    : <div key={e}>✗ {e}</div>;
                 })}
               </div>
             ) : (
@@ -189,8 +193,8 @@ export function ScenarioPanel(props: { close: () => void }) {
                 <button class="stop" onClick={() => Svc.StopScenarios()}>■ Stop</button>
               ) : (
                 <>
-                  <button class="primary" disabled={check.errors.length > 0 || !names.length} onClick={() => start([])}>▶ Run all ({names.length})</button>
-                  <button disabled={check.errors.length > 0 || !selected.length} onClick={() => start(selected)}>Run selected ({selected.length})</button>
+                  <button class="primary" data-shortcut={selected.length ? undefined : "run"} disabled={check.errors.length > 0 || !names.length} onClick={() => start([])}>▶ Run all ({names.length})</button>
+                  <button data-shortcut={selected.length ? "run" : undefined} disabled={check.errors.length > 0 || !selected.length} onClick={() => start(selected)}>Run selected ({selected.length})</button>
                 </>
               )}
             </div>
@@ -212,8 +216,7 @@ export function ScenarioPanel(props: { close: () => void }) {
             {state.results.map((r, i) => <ResultView key={i} r={r} onLine={jumpTo} />)}
           </div>
         )}
-      </aside>
-    </div>
+    </Drawer>
   );
 }
 
@@ -224,11 +227,11 @@ function ResultView(props: { r: ScenarioResult; onLine: (l: number) => void }) {
   useEffect(() => setOpen(r.status !== "pass"), [r.status]);
   return (
     <div class={`scen-result ${r.status}`}>
-      <div class="scen-rhead" onClick={() => setOpen(!open)}>
+      <button class="plain scen-rhead" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span class={`pill ${r.status}`}>{r.status}</span>
         <strong class="grow">{r.name}</strong>
         <span class="muted">{r.status === "running" ? "" : `${(r.ms / 1000).toFixed(1)} s`}</span>
-      </div>
+      </button>
       {open && (
         <div class="scen-steps">
           {r.error && <div class="bad">{r.error}</div>}
@@ -253,8 +256,9 @@ function StepView(props: { s: StepResult; onLine: (l: number) => void }) {
   const { s } = props;
   return (
     <div class={`scen-step ${s.status}`}>
-      <span class={`st ${s.status}`}>{ICON[s.status] ?? "?"}</span>
-      <code class="link" title={`line ${s.line}`} onClick={() => props.onLine(s.line)}>{s.text}</code>
+      <span class={`st ${s.status}`} aria-hidden="true">{ICON[s.status] ?? "?"}</span>
+      <span class="sr-only">{s.status}:</span>
+      <button class="plain link" title={`Go to line ${s.line}`} onClick={() => props.onLine(s.line)}><code>{s.text}</code></button>
       {(s.status === "pass" || s.status === "fail") && <span class="muted">{(s.ms / 1000).toFixed(2)} s</span>}
       {s.error ? <div class="bad sub">{s.error}</div> : s.detail ? <div class="muted sub">{s.detail}</div> : null}
     </div>

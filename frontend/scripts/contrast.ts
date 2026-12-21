@@ -7,7 +7,7 @@
 //   bun scripts/contrast.ts --strict   exit 1 on a failing pair (from step 9d)
 const css = await Bun.file(new URL("../src/style.css", import.meta.url)).text();
 
-// Each theme is a block of --name: #hex; variables (":root" now; light theme from 9d).
+// Each theme is a block of --name: #hex; variables: :root (dark) and :root[data-theme="light"].
 const themes = new Map<string, Record<string, string>>();
 for (const m of css.matchAll(/([^{}]*?)\{([^{}]*--[a-z0-9-]+\s*:\s*#[0-9a-fA-F]{3,6}[^{}]*)\}/g)) {
   const vars: Record<string, string> = {};
@@ -29,13 +29,20 @@ export function ratio(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05);
 }
 
-// What sits on what, and the ratio it needs.
+// What sits on what, and the ratio it needs. --line is for separators only (decorative,
+// no ratio); a border that shows where a control is uses --control-line.
 const backgrounds = ["bg", "panel", "panel2"];
 const checks: [string[], string[], number, string][] = [
   [["text", "muted", "ok", "warn", "bad", "accent"], backgrounds, 4.5, "text"],
-  [["lcd-text"], ["lcd"], 4.5, "text"],
-  [["line"], backgrounds, 3, "border"],
-  [["ok", "warn", "bad", "busy", "accent"], backgrounds, 3, "lamp/ring"],
+  [["text"], ["sel-bg"], 4.5, "text"],
+  [["ok"], ["ok-bg"], 4.5, "text"],
+  [["bad"], ["bad-bg"], 4.5, "text"],
+  [["warn"], ["warn-bg"], 4.5, "text"],
+  [["toast-bad"], ["panel2"], 4.5, "text"],
+  [["on-accent"], ["accent"], 4.5, "text"],
+  [["lcd-text", "ok", "warn", "bad", "busy", "muted"], ["lcd"], 4.5, "text"],
+  [["control-line", "focus"], [...backgrounds, "lcd"], 3, "border"],
+  [["ok", "warn", "bad", "busy", "accent", "led-off"], backgrounds, 3, "lamp/ring"],
 ];
 
 let failed = 0;
@@ -54,6 +61,6 @@ for (const [name, vars] of themes) {
     }
   }
 }
-const loose = [...css.replace(/:root\s*\{[^}]*\}/, "").matchAll(/#[0-9a-fA-F]{3,6}\b/g)].length;
+const loose = [...css.replace(/:root[^{]*\{[^}]*\}/g, "").matchAll(/#[0-9a-fA-F]{3,6}\b|rgba?\(/g)].length;
 console.log(`${failed} failing pairs; ${loose} colours written outside the theme variables`);
-if (failed && process.argv.includes("--strict")) process.exit(1);
+if ((failed || loose) && process.argv.includes("--strict")) process.exit(1);
