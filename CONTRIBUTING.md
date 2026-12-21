@@ -115,7 +115,8 @@ maintainer merges it once CI is green.
 3. Open a pull request against `main`. CI runs on it: `make test` and a build on Linux,
    macOS and Windows (`build (…)`), then the lab job (`lab`: integration tests and the
    example scenarios, lab DHCP and the UI test against the Docker lab). All four must
-   pass.
+   pass. A pull request that changes only `.md` files skips the builds and the lab: the
+   checks still report, as passed or skipped.
 4. If `main` moved on, click **Update branch** (or rebase): the branch has to be up to
    date with `main` before it can be merged. Merged branches are deleted.
 

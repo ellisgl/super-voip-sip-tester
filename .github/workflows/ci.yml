@@ -18,38 +18,72 @@ env:
   WAILS_VERSION: v3.1.0
 
 jobs:
+  # Docs-only changes (every changed file is *.md) skip the build steps and the lab job.
+  # The jobs still run and report, so the required checks pass instead of waiting forever.
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          code=true
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && [ -n "$BASE" ] &&
+             git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BASE" "$GITHUB_SHA")
+            echo "$files"
+            if [ -n "$files" ] && ! echo "$files" | grep -qv '\.md$'; then code=false; fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Code changed: $code"
+
   build:
     name: build (${{ matrix.os }})
+    needs: changes
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-15, windows-2022]
     runs-on: ${{ matrix.os }}
+    env:
+      CODE: ${{ needs.changes.outputs.code }}
     defaults:
       run:
         shell: bash
     steps:
+      - name: Docs only
+        if: env.CODE != 'true'
+        run: echo 'Only Markdown files changed, so the build and tests are skipped.'
+
       - uses: actions/checkout@v7
+        if: env.CODE == 'true'
 
       - uses: actions/setup-go@v7
+        if: env.CODE == 'true'
         with:
           go-version-file: go.mod
 
       - uses: oven-sh/setup-bun@v2
+        if: env.CODE == 'true'
 
       - name: Linux packages (GTK 4, WebKitGTK 6, Opus)
-        if: runner.os == 'Linux'
+        if: env.CODE == 'true' && (runner.os == 'Linux')
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev libopus-dev libopusfile-dev pkg-config
 
       - name: macOS packages (Opus)
-        if: runner.os == 'macOS'
+        if: env.CODE == 'true' && (runner.os == 'macOS')
         run: brew install opus opusfile pkg-config
 
       # Windows: MinGW gcc + Opus from MSYS2 for cgo; Go and Bun stay the ones set up above.
       - name: Windows toolchain (MSYS2 MinGW, Opus)
-        if: runner.os == 'Windows'
+        if: env.CODE == 'true' && (runner.os == 'Windows')
         uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -62,24 +96,25 @@ jobs:
             mingw-w64-ucrt-x86_64-opusfile
 
       - name: Install wails3
+        if: env.CODE == 'true'
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}
 
       - name: Test
-        if: runner.os != 'Windows'
+        if: env.CODE == 'true' && (runner.os != 'Windows')
         run: make test
 
       - name: Build
-        if: runner.os != 'Windows'
+        if: env.CODE == 'true' && (runner.os != 'Windows')
         run: make all VERSION=${GITHUB_SHA::12}
 
       # Known vulnerabilities (govulncheck) and staticcheck; after Build, which makes
       # frontend/dist for cmd/svst's embed. Once is enough: Linux only.
       - name: Lint
-        if: runner.os == 'Linux'
+        if: env.CODE == 'true' && (runner.os == 'Linux')
         run: make lint
 
       - name: Test and build (Windows)
-        if: runner.os == 'Windows'
+        if: env.CODE == 'true' && (runner.os == 'Windows')
         shell: msys2 {0}
         run: |
           export PATH="$(cygpath -u "$(go env GOPATH)")/bin:$PATH"
@@ -87,6 +122,7 @@ jobs:
           make all VERSION=${GITHUB_SHA::12} OUT=bin/svst.exe CLI=bin/svst-cli.exe
 
       - uses: actions/upload-artifact@v7
+        if: env.CODE == 'true'
         with:
           name: svst-${{ runner.os }}
           path: bin/
@@ -94,6 +130,8 @@ jobs:
 
   # Integration: the lab PBXs (host networking), the Go lab tests and the example scenarios.
   lab:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
