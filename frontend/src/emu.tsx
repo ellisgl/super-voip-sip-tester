@@ -2,7 +2,7 @@
 // gear panel.
 import { useState } from "preact/hooks";
 import { Svc, type ConfigView, type PhoneSlot, type PhoneState } from "./api";
-import { useAction, useUI } from "./ui";
+import { Modal, useAction, useUI } from "./ui";
 import type * as phone from "../bindings/github.com/EllisGL/super-voip-sip-tester/internal/phone/models";
 import type * as config from "../bindings/github.com/EllisGL/super-voip-sip-tester/internal/config/models";
 import type * as models from "../bindings/github.com/EllisGL/super-voip-sip-tester/internal/models/models";
@@ -34,6 +34,19 @@ export function modelList(cfg: ConfigView): Model[] {
 export function keyTitle(k: KeyState): string {
   const kind = KEY_KINDS.find(([v]) => v === k.kind)?.[1] ?? k.kind;
   return [`${kind}${k.value ? ` ${k.value}` : ""}`, k.lamp && `lamp: ${k.lamp}`, k.detail].filter(Boolean).join("\n");
+}
+
+// LAMP_WORD is a lamp state in words (key names for screen readers; the lamp's shape
+// and colour show it visually).
+export const LAMP_WORD: Record<string, string> = {
+  idle: "idle", on: "on", ringing: "ringing", busy: "busy", held: "held", offline: "offline", error: "error",
+};
+
+// keyName is a key's accessible name: its label and its lamp, e.g. "1006: busy".
+export function keyName(k: KeyState | undefined, i: number): string {
+  if (!k) return `Key ${i}: not assigned`;
+  const label = k.label || k.value || k.kind;
+  return k.lamp ? `${label}: ${LAMP_WORD[k.lamp] ?? k.lamp}` : label;
 }
 
 // The lamp class of a key, for CSS (.lamp.idle, .lamp.ringing…).
@@ -69,10 +82,10 @@ export function KeyPanel(props: { state: PhoneState; onLine: (line: number) => v
     <div class="keypanel">
       <div class="keypanel-head">
         {(modules.length > 0) && (
-          <div class="tabs">
-            <button class={mod === 0 ? "sel" : ""} onClick={() => { setMod(0); setPage(0); }}>Phone</button>
+          <div class="tabs" role="group" aria-label="Key module">
+            <button class={mod === 0 ? "sel" : ""} aria-pressed={mod === 0} onClick={() => { setMod(0); setPage(0); }}>Phone</button>
             {modules.map((x) => (
-              <button key={x.index} class={mod === x.index ? "sel" : ""} title={x.name} onClick={() => { setMod(x.index); setPage(0); }}>
+              <button key={x.index} class={mod === x.index ? "sel" : ""} aria-pressed={mod === x.index} title={x.name} onClick={() => { setMod(x.index); setPage(0); }}>
                 Module {x.index}
               </button>
             ))}
@@ -81,20 +94,21 @@ export function KeyPanel(props: { state: PhoneState; onLine: (line: number) => v
         <span class="grow" />
         {mwi && (
           <span class={`mwi ${mwi.waiting ? "on" : ""}`} title={`Message waiting: ${mwi.waiting ? "yes" : "no"}${mwi.account ? ` (${mwi.account})` : ""}`}>
-            ✉ {mwi.new}/{mwi.old}
+            <span aria-hidden="true">✉ {mwi.new}/{mwi.old}</span>
+            <span class="sr-only">Messages{mwi.waiting ? " waiting" : ""}: {mwi.new} new, {mwi.old} old</span>
           </span>
         )}
-        <button class={`icon small ${emu.dnd ? "on dnd" : ""}`} title="Do not disturb" onClick={() => run(() => Svc.SetDND(props.state.id, !emu.dnd))}>
+        <button class={`icon small ${emu.dnd ? "on dnd" : ""}`} title="Do not disturb" aria-pressed={emu.dnd} onClick={() => run(() => Svc.SetDND(props.state.id, !emu.dnd))}>
           DND
         </button>
       </div>
-      <div class="keys">
+      <div class="keys" role="group" aria-label="Programmable keys">
         {slots.map((i) => {
           const k = find(i);
           const unused = !k || (k.kind === "line" && k.detail === "not a line of this phone");
           return (
-            <button key={i} class={`key ${unused ? "unused" : ""}`} disabled={!k} title={k ? keyTitle(k) : `Key ${i}: not assigned`} onClick={() => press(i)}>
-              <span class={lampClass(k)} />
+            <button key={i} class={`key ${unused ? "unused" : ""}`} disabled={!k} title={k ? keyTitle(k) : `Key ${i}: not assigned`} aria-label={keyName(k, i)} onClick={() => press(i)}>
+              <span class={lampClass(k)} aria-hidden="true" />
               <span class="key-label">{k ? k.label || k.value || k.kind : i}</span>
             </button>
           );
@@ -103,7 +117,7 @@ export function KeyPanel(props: { state: PhoneState; onLine: (line: number) => v
       {pages > 1 && (
         <div class="pages">
           {Array.from({ length: pages }, (_, i) => (
-            <button key={i} class={`icon small ${i === page ? "on" : ""}`} onClick={() => setPage(i)}>Page {i + 1}</button>
+            <button key={i} class={`icon small ${i === page ? "on" : ""}`} aria-pressed={i === page} onClick={() => setPage(i)}>Page {i + 1}</button>
           ))}
         </div>
       )}
@@ -179,7 +193,7 @@ export function ModelFields(props: { cfg: ConfigView; slot: PhoneSlot; setSlot: 
           </p>
           <div class="row">
             <label class="grow">MAC address<input value={slot.mac ?? ""} placeholder={`generated (${model.oui.match(/../g)?.join(":")}:…)`} onInput={(e) => setSlot({ ...slot, mac: val(e) })} /></label>
-            <button class="icon small" title="New MAC" onClick={() => setSlot({ ...slot, mac: "" })}>↻</button>
+            <button class="icon small" title="New MAC" aria-label="Generate a new MAC address" onClick={() => setSlot({ ...slot, mac: "" })}>↻</button>
           </div>
           {mods.length > 0 && (
             <div class="row">
@@ -207,19 +221,19 @@ export function ModelFields(props: { cfg: ConfigView; slot: PhoneSlot; setSlot: 
                 <span class="label">Keys (line keys not listed here follow the phone's lines)</span>
                 {keys.map((k, i) => (
                   <div key={i} class="keyrow">
-                    <select title="Module" value={k.module} onChange={(e) => setKey(i, { module: Number(val(e)) })}>
+                    <select title="Module" aria-label={`Key ${i + 1}: module`} value={k.module} onChange={(e) => setKey(i, { module: Number(val(e)) })}>
                       <option value={0}>Phone</option>
                       {Array.from({ length: slot.modules || 0 }, (_, n) => <option key={n} value={n + 1}>Mod {n + 1}</option>)}
                     </select>
-                    <input class="idx" type="number" min={1} max={maxIndex(k.module) || undefined} title="Key position" value={k.index} onInput={(e) => setKey(i, { index: Number(val(e)) || 1 })} />
-                    <select title="Function" value={k.kind} onChange={(e) => setKey(i, { kind: val(e) as ConfigKey["kind"] })}>
+                    <input class="idx" type="number" min={1} max={maxIndex(k.module) || undefined} title="Key position" aria-label={`Key ${i + 1}: position`} value={k.index} onInput={(e) => setKey(i, { index: Number(val(e)) || 1 })} />
+                    <select title="Function" aria-label={`Key ${i + 1}: function`} value={k.kind} onChange={(e) => setKey(i, { kind: val(e) as ConfigKey["kind"] })}>
                       {KEY_KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </select>
-                    <input class="grow" placeholder={k.kind === "line" ? "line 1…" : NEEDS_VALUE.has(k.kind) ? "number" : k.kind === "voicemail" ? "voicemail number" : ""}
+                    <input class="grow" aria-label={`Key ${i + 1}: value`} placeholder={k.kind === "line" ? "line 1…" : NEEDS_VALUE.has(k.kind) ? "number" : k.kind === "voicemail" ? "voicemail number" : ""}
                       value={k.value} onInput={(e) => setKey(i, { value: val(e) })} />
-                    <input class="lbl" placeholder="label" value={k.label} onInput={(e) => setKey(i, { label: val(e) })} />
-                    {k.kind === "blf" && <input class="pick" title="Pickup prefix (pressing a ringing BLF key dials prefix + number)" placeholder="**" value={k.pickup} onInput={(e) => setKey(i, { pickup: val(e) })} />}
-                    <button class="icon small" title="Remove" onClick={() => setKeys(keys.filter((_, j) => j !== i))}>✕</button>
+                    <input class="lbl" aria-label={`Key ${i + 1}: label`} placeholder="label" value={k.label} onInput={(e) => setKey(i, { label: val(e) })} />
+                    {k.kind === "blf" && <input class="pick" aria-label={`Key ${i + 1}: pickup prefix`} title="Pickup prefix (pressing a ringing BLF key dials prefix + number)" placeholder="**" value={k.pickup} onInput={(e) => setKey(i, { pickup: val(e) })} />}
+                    <button class="icon small" title="Remove" aria-label={`Remove key ${i + 1}`} onClick={() => setKeys(keys.filter((_, j) => j !== i))}>✕</button>
                   </div>
                 ))}
                 <button class="small" onClick={() => setKeys([...keys, nextFree()])}>+ Key</button>
@@ -283,9 +297,9 @@ export function ProvisioningFields(props: { slot: PhoneSlot; setSlot: (s: PhoneS
           <span class="label">DHCP options the phone “receives” (66, 150, 160, 43…)</span>
           {opts.map((o, i) => (
             <div key={i} class="keyrow">
-              <input class="idx" type="number" value={o.code} onInput={(e) => P({ dhcpOptions: opts.map((x, j) => (j === i ? { ...x, code: Number(val(e)) } : x)) })} />
-              <input class="grow" value={o.value} placeholder="192.0.2.10 or http://host/" onInput={(e) => P({ dhcpOptions: opts.map((x, j) => (j === i ? { ...x, value: val(e) } : x)) })} />
-              <button class="icon small" onClick={() => P({ dhcpOptions: opts.filter((_, j) => j !== i) })}>✕</button>
+              <input class="idx" type="number" aria-label={`DHCP option ${i + 1}: code`} value={o.code} onInput={(e) => P({ dhcpOptions: opts.map((x, j) => (j === i ? { ...x, code: Number(val(e)) } : x)) })} />
+              <input class="grow" aria-label={`DHCP option ${i + 1}: value`} value={o.value} placeholder="192.0.2.10 or http://host/" onInput={(e) => P({ dhcpOptions: opts.map((x, j) => (j === i ? { ...x, value: val(e) } : x)) })} />
+              <button class="icon small" title="Remove" aria-label={`Remove DHCP option ${i + 1}`} onClick={() => P({ dhcpOptions: opts.filter((_, j) => j !== i) })}>✕</button>
             </div>
           ))}
           <button class="small" onClick={() => P({ dhcpOptions: [...opts, { code: model.provisioning?.dhcpOptions?.[0] ?? 66, value: "" }] })}>+ Option</button>
@@ -383,7 +397,7 @@ function ProvisionResult(props: { state: PhoneState; dirty: boolean; fetch: () =
             {(pv.files ?? []).map((f) => (
               <li key={f.url} class={f.status}>
                 <span class="prov-file-status">{f.status}</span>
-                {f.status === "ok" ? <a href="#" onClick={(e) => { e.preventDefault(); props.view(f.name); }}>{f.name}</a> : <span>{f.name}</span>}
+                {f.status === "ok" ? <button class="plain link" title="View the file" onClick={() => props.view(f.name)}>{f.name}</button> : <span>{f.name}</span>}
                 {f.status === "ok" && <span class="muted"> {f.size} B</span>}
                 {f.error && <span class="bad"> {f.error}</span>}
               </li>
@@ -411,14 +425,12 @@ function ProvisionResult(props: { state: PhoneState; dirty: boolean; fetch: () =
 // A fetched provisioning file, read-only, in a dialog.
 function FileView(props: { name: string; text: string; close: () => void }) {
   return (
-    <div class="modal-back" onClick={props.close}>
-      <div class="modal file-view" onClick={(e) => e.stopPropagation()}>
-        <h3>{props.name}</h3>
-        <pre>{props.text}</pre>
-        <div class="modal-buttons">
-          <button class="primary" onClick={props.close}>Close</button>
-        </div>
+    <Modal title={props.name} close={props.close} class="file-view">
+      {/* tabIndex: a keyboard user can scroll a long file. */}
+      <pre tabIndex={0} aria-label={`Contents of ${props.name}`}>{props.text}</pre>
+      <div class="modal-buttons">
+        <button class="primary" onClick={props.close}>Close</button>
       </div>
-    </div>
+    </Modal>
   );
 }

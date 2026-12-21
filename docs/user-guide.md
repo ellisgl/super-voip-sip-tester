@@ -350,6 +350,63 @@ preset the switch lasts until the app quits; for your own connection it is saved
 Scenarios can use the same connections: `pbx_command` and `expect_pbx_event`
 (`scenarios/README.md`).
 
+## Accessibility
+
+The app aims at WCAG 2.2 AA. Everything can be done by keyboard, a screen reader names
+every control and hears what changes, and nothing is shown by colour alone.
+
+### Display options
+
+**Display** in the toolbar. Each change is saved at once (`[display]` in `config.toml`):
+
+![The Display dialog](screenshots/14-display.png)
+
+- **Theme:** follow the system, light or dark.
+- **Motion:** follow the system, reduce or full. Reduced, the ringing and held lamps stop
+  pulsing (they still differ by shape and by their names), and nothing flashes.
+- **Text size:** 100 to 200%. The layout reflows; the main view never scrolls sideways.
+  In server mode the browser's zoom works too.
+- **Keyboard shortcuts:** on or off.
+
+![The light theme](screenshots/15-main-light.png)
+
+### Keyboard
+
+Tab and Shift+Tab move between controls, Enter and Space use them. Panels (settings, SIP
+log, scenarios, PBX console) and dialogs keep the focus inside until you close them with
+**Escape** (or their ✕), then give it back to where you were. In the PBX console and the
+SIP log, the arrow keys switch tabs. When a call ends, the focus moves to the number field.
+
+Shortcuts act on the **selected phone**: the card with the focus, or the last one you used
+(its border is brighter). All use Alt (Option on macOS), so typing never triggers one.
+**?** in the toolbar (or Alt+/) lists them.
+
+| Keys | Does |
+|---|---|
+| Alt+A | Answer the incoming call (on any line) |
+| Alt+H | Hang up or decline the selected line |
+| Alt+O | Hold or resume |
+| Alt+D | Go to the number field |
+| Alt+N / Alt+P | Next / previous phone |
+| Alt+G | The phone's settings |
+| Alt+R | Scenarios: open the panel; in it, run the selected scenarios (or all) |
+| Alt+/ | The list of shortcuts |
+
+### Screen readers
+
+Each phone card is a region named after the phone; line keys, lamps and emulated keys say
+their state ("L2 on hold", "1006: busy"). Without moving the focus, a screen reader hears:
+
+- registrations ("Phone 1 registered", "… registration failed: …", "… offline");
+- an incoming call, at once ("Phone 2: incoming call from Alice (1001)");
+- call progress (connected, on hold, resumed, ended);
+- the audio check when it settles ("Phone 1: hears Phone 2 L1", "… heard by Phone 2 L1",
+  "… no audio");
+- the start and end of a scenario run, with the counts.
+
+Several changes within 1.5 s are read together, so a busy scenario run doesn't flood the
+reader. Errors are read as alerts. The manual screen-reader check uses Orca on Linux.
+
 ## Troubleshooting
 
 - **401/403 on REGISTER:** check the auth user. Asterisk matches the endpoint by the

@@ -6,7 +6,7 @@ import {
   Svc, errText, normPBXEvent, onPBX,
   type ARIViews, type ConfigView, type PBXConn, type PBXConnView, type PBXEvent, type PBXResponse, type PhoneState,
 } from "./api";
-import { useAction, useUI } from "./ui";
+import { Drawer, Modal, Tabs, tabId, useAction, useUI } from "./ui";
 
 // The PBX console (Phase 7): AMI, ARI and the FreeSWITCH event socket.
 
@@ -128,22 +128,17 @@ export function PBXPanel(props: { cfg: ConfigView; phones: PhoneState[]; close: 
   const newConn = () => setEdit({ conn: { id: "", name: "", kind: "ami" as PBXConn["kind"], host: "", port: 0, user: "", tls: false, caFile: "", insecure: false, app: "", allowChanges: false, preset: false } as PBXConn, copy: false });
 
   return (
-    <div class="drawer-back" onClick={props.close}>
-      <aside class="drawer wide pbx" onClick={(e) => e.stopPropagation()}>
-        <div class="drawer-head">
-          <h2>☎ PBX console</h2>
-          <button class="icon" onClick={props.close} title="Close">✕</button>
-        </div>
+    <Drawer title={<>☎ PBX console</>} close={props.close} class="wide pbx">
         <div class="pbx-body">
           <div class="pbx-conns">
             {conns.map((v) => {
               const s = state(v);
               return (
-                <div key={v.conn.id} class={`pbx-conn ${v.conn.id === sel ? "sel" : ""}`} onClick={() => setSel(v.conn.id)} title={`${v.conn.host}:${v.conn.port || DEFAULT_PORT[v.conn.kind]}${v.conn.user ? " as " + v.conn.user : ""}`}>
+                <button key={v.conn.id} class={`pbx-conn ${v.conn.id === sel ? "sel" : ""}`} aria-pressed={v.conn.id === sel} onClick={() => setSel(v.conn.id)} title={`${v.conn.host}:${v.conn.port || DEFAULT_PORT[v.conn.kind]}${v.conn.user ? " as " + v.conn.user : ""}`}>
                   <span class={`dot ${s.connected ? "on" : s.error ? "err" : ""}`} />
                   <span class="grow">{v.conn.name}</span>
-                  <span class="muted small">{v.conn.allowChanges ? "changes" : "read-only"}</span>
-                </div>
+                  <span class="muted small">{s.connected ? "connected · " : s.error ? "error · " : ""}{v.conn.allowChanges ? "changes" : "read-only"}</span>
+                </button>
               );
             })}
             <button onClick={newConn}>＋ New connection</button>
@@ -154,11 +149,11 @@ export function PBXPanel(props: { cfg: ConfigView; phones: PhoneState[]; close: 
               <div class="log-tools">
                 <strong>{KIND_NAME[view.conn.kind]}</strong>
                 <span class="muted">{view.conn.host}:{view.conn.port || DEFAULT_PORT[view.conn.kind]}{view.conn.user && ` · ${view.conn.user}`}{view.conn.app && ` · app ${view.conn.app}`}</span>
-                {connected ? (
-                  <button onClick={disconnect}>Disconnect</button>
-                ) : (
-                  <button class="primary" disabled={busy} onClick={connect}>{busy ? "Connecting…" : "Connect"}</button>
-                )}
+                {/* One button whose label changes, so the keyboard focus stays on it; busy is
+                    aria-disabled (a disabled button would drop the focus). */}
+                <button class={connected ? "" : "primary"} aria-disabled={busy} onClick={() => { if (!busy) (connected ? disconnect : connect)(); }}>
+                  {connected ? "Disconnect" : busy ? "Connecting…" : "Connect"}
+                </button>
                 <label class="check" title="Off: only commands that read (show, list, GET…) are sent">
                   <input type="checkbox" checked={view.conn.allowChanges} onChange={(e) => setAllow((e.target as HTMLInputElement).checked)} />
                   Allow changes
@@ -171,26 +166,27 @@ export function PBXPanel(props: { cfg: ConfigView; phones: PhoneState[]; close: 
               {view.warning && <div class="warn small">⚠ {view.warning}</div>}
               {!view.hasPassword && !view.conn.preset && <div class="warn small">No password stored for this connection.</div>}
 
-              <div class="seg">
-                <button class={tab === "console" ? "sel" : ""} onClick={() => setTab("console")}>Commands</button>
-                <button class={tab === "events" ? "sel" : ""} onClick={() => setTab("events")}>Events ({(kept.events.get(sel) ?? []).length})</button>
-                {view.conn.kind === "ari" && <button class={tab === "views" ? "sel" : ""} onClick={() => setTab("views")}>Channels &amp; bridges</button>}
-              </div>
+              <Tabs label="PBX console view" prefix="pbx" value={tab} onChange={setTab} tabs={[
+                { id: "console", label: "Commands" },
+                { id: "events", label: `Events (${(kept.events.get(sel) ?? []).length})` },
+                ...(view.conn.kind === "ari" ? [{ id: "views" as const, label: "Channels & bridges" }] : []),
+              ]} />
 
-              {tab === "console" && <CommandView key={sel} view={view} connected={connected} />}
-              {tab === "events" && (
-                <EventsView key={sel} id={sel} events={kept.events.get(sel) ?? []} dropped={state(view).dropped} phones={props.phones} onPhone={props.onPhone}
-                  clear={() => { kept.events.set(sel, []); setTick((t) => t + 1); }} />
-              )}
-              {tab === "views" && view.conn.kind === "ari" && <ARIViewsView key={sel} view={view} connected={connected} />}
+              <div role="tabpanel" class="pbx-tab" aria-labelledby={tabId("pbx", tab)}>
+                {tab === "console" && <CommandView key={sel} view={view} connected={connected} />}
+                {tab === "events" && (
+                  <EventsView key={sel} id={sel} events={kept.events.get(sel) ?? []} dropped={state(view).dropped} phones={props.phones} onPhone={props.onPhone}
+                    clear={() => { kept.events.set(sel, []); setTick((t) => t + 1); }} />
+                )}
+                {tab === "views" && view.conn.kind === "ari" && <ARIViewsView key={sel} view={view} connected={connected} />}
+              </div>
             </div>
           ) : (
             <div class="empty">No connections.</div>
           )}
         </div>
         {edit && <ConnForm conn={edit.conn} copy={edit.copy} hasPassword={!!view?.hasPassword && !edit.copy && !!edit.conn.id} close={() => setEdit(null)} saved={(id) => { setEdit(null); setSel(id); }} />}
-      </aside>
-    </div>
+    </Drawer>
   );
 }
 
@@ -253,7 +249,7 @@ function CommandView(props: { view: PBXConnView; connected: boolean }) {
         {answers.map((a, i) => (
           <div key={i} class="pbx-answer">
             <div class="log-tools">
-              <code class="link" onClick={() => setCmd(a.cmd)} title="Edit again">› {a.cmd}</code>
+              <button class="plain link" onClick={() => setCmd(a.cmd)} title="Edit again"><code>› {a.cmd}</code></button>
               <span class="grow" />
               {a.error ? <span class="pill fail">{a.error.includes("read-only") ? "refused" : "error"}</span> : <span class={`pill ${a.resp?.ok ? "pass" : "fail"}`}>{a.resp?.ok ? "OK" : a.resp?.status ? `HTTP ${a.resp.status}` : "error"}</span>}
             </div>
@@ -263,13 +259,13 @@ function CommandView(props: { view: PBXConnView; connected: boolean }) {
         ))}
       </div>
       <div class="pbx-input">
-        <select value="" onChange={(e) => { const v = (e.target as HTMLSelectElement).value; if (v) setCmd(v); }}>
+        <select aria-label="Preset commands" value="" onChange={(e) => { const v = (e.target as HTMLSelectElement).value; if (v) setCmd(v); }}>
           <option value="">Presets…</option>
           {(PRESETS[view.conn.kind] ?? []).map((p) => (
             <option key={p.cmd} value={p.cmd} disabled={p.change && !view.conn.allowChanges}>{p.change ? "✎ " : ""}{p.cmd}</option>
           ))}
         </select>
-        <textarea class="code" rows={Math.min(6, cmd.split("\n").length)} spellcheck={false} value={cmd} placeholder={props.connected ? "Command (Enter sends, Shift+Enter new line, ↑ history)" : "Connect first"}
+        <textarea aria-label="Command" class="code" rows={Math.min(6, cmd.split("\n").length)} spellcheck={false} value={cmd} placeholder={props.connected ? "Command (Enter sends, Shift+Enter new line, ↑ history)" : "Connect first"}
           onInput={(e) => setCmd((e.target as HTMLTextAreaElement).value)} onKeyDown={key} />
         <button class="primary" disabled={!props.connected || sending || !cmd.trim()} onClick={() => send()}>{sending ? "…" : "Send"}</button>
       </div>
@@ -327,7 +323,7 @@ function EventsView(props: { id: string; events: PBXEvent[]; dropped: number; ph
   return (
     <div class="log-body">
       <div class="log-tools">
-        <input class="grow" placeholder="Filter (name or text)" value={filter} onInput={(e) => setFilter((e.target as HTMLInputElement).value)} />
+        <input class="grow" aria-label="Filter events" placeholder="Filter (name or text)" value={filter} onInput={(e) => setFilter((e.target as HTMLInputElement).value)} />
         <label class="check"><input type="checkbox" checked={mine} onChange={() => setMine(!mine)} /> Our phones only</label>
         <button onClick={() => setPaused(paused ? null : props.events)}>{paused ? "▶ Resume" : "❚❚ Pause"}</button>
         <button onClick={props.clear}>Clear</button>
@@ -339,12 +335,14 @@ function EventsView(props: { id: string; events: PBXEvent[]; dropped: number; ph
         atEnd.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 20;
       }}>
         {shown.map((e) => (
-          <div key={e.seq} class={`log-row ${open === e.seq ? "sel" : ""}`} onClick={() => setOpen(open === e.seq ? null : e.seq)}>
-            <span class="t">{hms(e.time)}</span>
-            <span class="d">{e.name}</span>
-            <span class="s muted">{summary(e)}</span>
+          <div key={e.seq} class={`log-row ${open === e.seq ? "sel" : ""}`}>
+            <button class="plain log-main" aria-expanded={open === e.seq} onClick={() => setOpen(open === e.seq ? null : e.seq)}>
+              <span class="t">{hms(e.time)}</span>
+              <span class="d">{e.name}</span>
+              <span class="s muted">{summary(e)}</span>
+            </button>
             {e.phones.map((p) => (
-              <span key={p} class="who link" title="Show this phone" onClick={(ev) => { ev.stopPropagation(); props.onPhone(p); }}>☎ {names.get(p) ?? p}</span>
+              <button key={p} class="plain who link" title="Show this phone" onClick={() => props.onPhone(p)}>☎ {names.get(p) ?? p}</button>
             ))}
           </div>
         ))}
@@ -466,13 +464,11 @@ function ConnForm(props: { conn: PBXConn; copy: boolean; hasPassword: boolean; c
     if (saved) props.saved(saved.id);
   };
   return (
-    <div class="modal-back" onClick={props.close}>
-      <form class="modal" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <h3>{props.conn.id && !props.copy ? "Edit connection" : "New PBX connection"}</h3>
+    <Modal title={props.conn.id && !props.copy ? "Edit connection" : "New PBX connection"} close={props.close} onSubmit={save}>
         <label>Name <input {...str("name")} placeholder="e.g. Office PBX AMI" /></label>
         <div class="row">
           <label>Kind
-            <select value={c.kind} onChange={(e) => upd({ kind: (e.target as HTMLSelectElement).value as PBXConn["kind"], tls: false })}>
+            <select aria-label="Kind" value={c.kind} onChange={(e) => upd({ kind: (e.target as HTMLSelectElement).value as PBXConn["kind"], tls: false })}>
               <option value="ami">Asterisk AMI</option>
               <option value="ari">Asterisk ARI</option>
               <option value="esl">FreeSWITCH event socket</option>
@@ -509,7 +505,6 @@ function ConnForm(props: { conn: PBXConn; copy: boolean; hasPassword: boolean; c
           <button type="button" onClick={props.close}>Cancel</button>
           <button type="submit" class="primary">Save</button>
         </div>
-      </form>
-    </div>
+    </Modal>
   );
 }

@@ -5,7 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import { DTMF_MODES, Svc, type Account, type ConfigView, type PhoneSlot, type PhoneState, type Profile } from "./api";
 import { AudioFields } from "./audio";
 import { ModelFields } from "./emu";
-import { useAction, useUI } from "./ui";
+import { Drawer, useAction, useUI } from "./ui";
 
 const TRANSPORTS = ["udp", "tcp", "tls", "ws", "wss"] as const;
 const MEDIA = [
@@ -152,12 +152,7 @@ export function GearPanel(props: { cfg: ConfigView; state: PhoneState; slot: Pho
   const ws = prof.transport === "ws" || prof.transport === "wss";
 
   return (
-    <div class="drawer-back" onClick={props.close}>
-      <aside class="drawer" onClick={(e) => e.stopPropagation()}>
-        <div class="drawer-head">
-          <h2>⚙ {state.name}</h2>
-          <button class="icon" onClick={props.close} title="Close">✕</button>
-        </div>
+    <Drawer title={<>⚙ {state.name}</>} close={props.close}>
 
         <fieldset>
           <legend>Phone</legend>
@@ -182,7 +177,7 @@ export function GearPanel(props: { cfg: ConfigView; state: PhoneState; slot: Pho
 
         <fieldset>
           <legend>Connection profile</legend>
-          <select value={slot.profileId} onChange={(e) => pickProfile(val(e))}>
+          <select aria-label="Connection profile" value={slot.profileId} onChange={(e) => pickProfile(val(e))}>
             {cfg.profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <label>Name<input value={prof.name} onInput={(e) => P("name", val(e))} /></label>
@@ -230,7 +225,7 @@ export function GearPanel(props: { cfg: ConfigView; state: PhoneState; slot: Pho
                     {n.toUpperCase()}
                     {!info?.available && <span class="muted"> (not in this build)</span>}
                   </label>
-                  {enabled.has(n) && <button class="icon small" title="Move up" onClick={() => moveCodec(n)}>↑</button>}
+                  {enabled.has(n) && <button class="icon small" title="Move up" aria-label={`Move ${n.toUpperCase()} up`} onClick={() => moveCodec(n)}>↑</button>}
                 </div>
               );
             })}
@@ -290,7 +285,7 @@ export function GearPanel(props: { cfg: ConfigView; state: PhoneState; slot: Pho
 
         <fieldset>
           <legend>Account</legend>
-          <select value={slot.accountId} onChange={(e) => pickAccount(val(e))}>
+          <select aria-label="Account" value={slot.accountId} onChange={(e) => pickAccount(val(e))}>
             {cfg.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
           <div class="row">
@@ -323,7 +318,6 @@ export function GearPanel(props: { cfg: ConfigView; state: PhoneState; slot: Pho
           <button onClick={props.close}>Cancel</button>
           <button class="primary" onClick={apply}>Apply</button>
         </div>
-      </aside>
-    </div>
+    </Drawer>
   );
 }

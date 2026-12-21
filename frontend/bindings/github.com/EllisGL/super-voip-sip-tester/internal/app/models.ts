@@ -42,6 +42,11 @@ export interface ConfigView {
      * PBX console connections
      */
     "pbx": PBXConnView[] | null;
+
+    /**
+     * theme, motion, text size, shortcuts
+     */
+    "display": config$0.Display;
 }
 
 /**

@@ -326,6 +326,13 @@ export function SetDND(id: string, on: boolean): $CancellablePromise<void> {
     return $Call.ByID(712132639, id, on);
 }
 
+/**
+ * SetDisplay saves the display settings: theme, motion, text size, shortcuts (Phase 9).
+ */
+export function SetDisplay(d: config$0.Display): $CancellablePromise<void> {
+    return $Call.ByID(864540579, d);
+}
+
 export function SetEarlyMedia(id: string, on: boolean): $CancellablePromise<void> {
     return $Call.ByID(864433546, id, on);
 }

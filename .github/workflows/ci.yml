@@ -29,9 +29,9 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -86,7 +86,7 @@ jobs:
           make test
           make all VERSION=${GITHUB_SHA::12} OUT=bin/svst.exe CLI=bin/svst-cli.exe
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: svst-${{ runner.os }}
           path: bin/
@@ -97,9 +97,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -114,12 +114,11 @@ jobs:
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}
 
       # Asterisk is built from source: cache the image layers between runs.
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: Build lab images (cached)
-        uses: docker/bake-action@v6
+        uses: docker/bake-action@v7
         with:
-          source: .
-          workdir: lab
+          source: ./lab
           files: compose.yaml
           targets: asterisk,freeswitch,webrtc
           load: true
@@ -154,7 +153,7 @@ jobs:
         if: failure()
         run: docker compose -f lab/compose.yaml logs --tail=2000
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: scenario-reports

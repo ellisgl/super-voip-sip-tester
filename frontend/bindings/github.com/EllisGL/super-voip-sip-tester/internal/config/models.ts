@@ -140,6 +140,33 @@ export enum Discovery {
 };
 
 /**
+ * Display is how the UI looks and reacts (Phase 9, accessibility): [display] in
+ * config.toml. The zero value follows the system for theme and motion, at 100%.
+ */
+export interface Display {
+    /**
+     * Theme is "light" or "dark"; empty follows the system (prefers-color-scheme).
+     */
+    "theme": string;
+
+    /**
+     * Motion is "reduce" (no pulsing lamps or flashes) or "full"; empty follows the
+     * system (prefers-reduced-motion).
+     */
+    "motion": string;
+
+    /**
+     * Scale is the UI text size in percent, 100–200; 0 means 100.
+     */
+    "scale": number;
+
+    /**
+     * NoShortcuts turns the keyboard shortcuts off.
+     */
+    "noShortcuts": boolean;
+}
+
+/**
  * IPFamily restricts signalling and media to one IP version.
  */
 export enum IPFamily {

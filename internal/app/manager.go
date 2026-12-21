@@ -44,6 +44,7 @@ type ConfigView struct {
 	HasPassword     map[string]bool  `json:"hasPassword"` // account ID -> password stored
 	Models          []*ModelInfo     `json:"models"`      // emulated phone models
 	PBX             []PBXConnView    `json:"pbx"`         // PBX console connections
+	Display         config.Display   `json:"display"`     // theme, motion, text size, shortcuts
 }
 
 // CodecInfo is a codec the UI can offer, and whether this build has it (Opus needs cgo).
@@ -119,7 +120,7 @@ func (m *Manager) Config() ConfigView {
 	v := ConfigView{
 		Profiles: m.store.Profiles(), Accounts: m.store.Accounts(), Workspace: m.store.Workspace(),
 		Workspaces: names, InsecureSecrets: m.store.Secrets().Insecure(), ConfigDir: m.store.Dir(),
-		HasPassword: map[string]bool{}, Models: models.All(),
+		HasPassword: map[string]bool{}, Models: models.All(), Display: m.store.Display(),
 	}
 	for _, a := range v.Accounts {
 		pw, err := m.store.Password(a.ID)

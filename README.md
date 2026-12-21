@@ -37,6 +37,8 @@ crossed calls and silent transcoding failures show up at once, with no headset n
 - **PBX console (beta):** Asterisk AMI and ARI and the FreeSWITCH event socket in the
   app: commands, live events linked to your phones, ARI channels and bridges. Read-only
   unless you allow changes.
+- **Accessible:** usable by keyboard and screen reader (WCAG 2.2 AA, checked by axe-core
+  in CI), with a light theme, reduced motion, text size up to 200% and keyboard shortcuts.
 - **Scenarios:** YAML scripts (call, expect audio, DTMF, transfer, PBX commands and
   events, …) run from the app or headless with `svst-cli`, with JUnit and HTML reports
   for CI.

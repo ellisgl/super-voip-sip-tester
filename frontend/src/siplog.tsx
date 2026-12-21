@@ -2,7 +2,7 @@
 // with the other leg of the call (the far phone's log). It polls Svc.SIPLog once a second.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Svc, type LogSel, type PhoneState, type SIPMessage } from "./api";
-import { useAction, useUI } from "./ui";
+import { Drawer, Tabs, tabId, useAction, useUI } from "./ui";
 
 // The other leg of a call, learned while both phones were connected (the beacon pairs
 // them). Kept for the session so both legs can still be shown after the call ends.
@@ -102,14 +102,9 @@ export function SIPLogView(props: { phone: PhoneState; phones: PhoneState[]; cal
   const names = (id: string) => (id === phone.id ? phone.name : phones.find((p) => p.id === id)?.name ?? id);
 
   return (
-    <div class="drawer-back" onClick={props.close}>
-      <aside class="drawer wide" onClick={(e) => e.stopPropagation()}>
-        <div class="drawer-head">
-          <h2>☰ SIP log · {phone.name}</h2>
-          <button class="icon" onClick={props.close} title="Close">✕</button>
-        </div>
+    <Drawer title={<>☰ SIP log · {phone.name}</>} close={props.close} class="wide">
         <div class="log-tools">
-          <select value={callId} onChange={(e) => { setCallId((e.target as HTMLSelectElement).value); setSelected(null); }}>
+          <select aria-label="Call" value={callId} onChange={(e) => { setCallId((e.target as HTMLSelectElement).value); setSelected(null); }}>
             <option value="">All messages ({msgs.length})</option>
             {calls.map((m) => (
               <option key={m.callId} value={m.callId}>
@@ -117,10 +112,10 @@ export function SIPLogView(props: { phone: PhoneState; phones: PhoneState[]; cal
               </option>
             ))}
           </select>
-          <div class="seg">
-            <button class={view === "list" ? "sel" : ""} onClick={() => setView("list")}>List</button>
-            <button class={view === "ladder" ? "sel" : ""} disabled={!callId} title={callId ? "" : "Pick a call first"} onClick={() => setView("ladder")}>Ladder</button>
-          </div>
+          <Tabs label="Show as" prefix="log" value={view} onChange={setView} tabs={[
+            { id: "list", label: "List" },
+            { id: "ladder", label: "Ladder", disabled: !callId, title: callId ? "" : "Pick a call first" },
+          ]} />
           {leg && (
             <label class="check" title="Merge the other leg of this call (through the PBX)">
               <input type="checkbox" checked={both} onChange={(e) => setBoth((e.target as HTMLInputElement).checked)} />
@@ -133,14 +128,16 @@ export function SIPLogView(props: { phone: PhoneState; phones: PhoneState[]; cal
           <button class="danger" onClick={clear}>Clear</button>
         </div>
 
-        <div class="log-body">
+        <div class="log-body" role="tabpanel" aria-labelledby={tabId("log", view)}>
           {view === "list" || !callId ? (
             <div class="log-list">
               {rows.length === 0 && <div class="muted pad1">No messages yet.</div>}
               {rows.map((m) => (
-                <div
+                <button
                   key={`${m.phoneId}-${m.seq}`}
-                  class={`log-row ${m.dir} ${selected === m ? "sel" : ""} ${m.status >= 400 ? "err" : ""}`}
+                  class={`plain log-row ${m.dir} ${selected === m ? "sel" : ""} ${m.status >= 400 ? "err" : ""}`}
+                  aria-pressed={selected === m}
+                  aria-label={`${hms(m.time)} ${m.dir === "out" ? "sent" : "received"} ${m.phoneId !== phone.id ? `by ${names(m.phoneId)} ` : ""}${m.summary}`}
                   onClick={() => setSelected(m)}
                 >
                   <span class="t">{hms(m.time)}</span>
@@ -148,7 +145,7 @@ export function SIPLogView(props: { phone: PhoneState; phones: PhoneState[]; cal
                   {m.phoneId !== phone.id && <span class="who">{names(m.phoneId)}</span>}
                   <span class="s">{m.summary}</span>
                   <span class="c muted" title={m.callId}>{m.callId.slice(0, 8)}</span>
-                </div>
+                </button>
               ))}
             </div>
           ) : (
@@ -163,8 +160,7 @@ export function SIPLogView(props: { phone: PhoneState; phones: PhoneState[]; cal
             </div>
           )}
         </div>
-      </aside>
-    </div>
+    </Drawer>
   );
 }
 
@@ -197,7 +193,9 @@ function Ladder(props: { rows: Row[]; ownId: string; names: (id: string) => stri
           const dirn = x2 > x1 ? 1 : -1;
           const cls = `arrow ${m.status >= 400 ? "err" : m.status >= 200 ? "ok" : m.status > 0 ? "prov" : "req"} ${props.selected === m ? "sel" : ""}`;
           return (
-            <g key={`${m.phoneId}-${m.seq}`} class={cls} onClick={() => props.onSelect(m)}>
+            <g key={`${m.phoneId}-${m.seq}`} class={cls} onClick={() => props.onSelect(m)} tabIndex={0} role="button"
+              aria-pressed={props.selected === m} aria-label={`${hms(m.time)} ${label(from)} to ${label(to)}: ${m.summary}`}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); props.onSelect(m); } }}>
               <rect x={Math.min(x1, x2)} y={y - 16} width={Math.abs(x2 - x1)} height={rowH - 4} class="hit" />
               <text x={8} y={y + 4} class="tm">{hms(m.time).slice(3)}</text>
               <line x1={x1} y1={y} x2={x2 - dirn * 6} y2={y} />

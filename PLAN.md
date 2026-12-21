@@ -1039,15 +1039,24 @@ change the codec; run a scenario and hear the result; open the PBX console, conn
 preset and run a command; switch theme and text size. Note what Orca reads at each step.
 
 #### 9.6 Steps
-- [ ] **9a Checks first:** axe-core and keyboard checks in the UI test, run as a report
-  only, to list every finding; the non-text contrast script
-- [ ] **9b Semantics and keyboard:** buttons, labels, dialogs, tabs, focus handling
-- [ ] **9c State and announcements:** no color-only state; live regions
-- [ ] **9d Themes and contrast:** theme variables, light theme, focus rings, contrast
-  script passing in both themes
-- [ ] **9e Motion and text size:** reduced motion; `rem` and the UI scale setting
-- [ ] **9f Keyboard shortcuts:** the shortcuts, the "?" list, the off switch
-- [ ] **9g Gate and docs:** axe violations now fail the UI test (CI); the Orca
+- [x] **9a Checks first:** axe-core and keyboard checks in the UI test, run as a report
+  only, to list every finding; the non-text contrast script. Baseline (2026-12-20, 17
+  screens): axe color-contrast 15 elements, target-size 12, select-name 6, label 1,
+  scrollable-region-focusable 1; 24 clickable elements a keyboard can't reach; no Tab
+  stop without a focus ring; contrast script: `--bad` text on `--panel2` 4.35:1,
+  `--line` borders 1.2–1.5:1 (needs 3:1 where a border identifies a control), 11
+  colours outside the theme variables
+- [x] **9b Semantics and keyboard:** buttons, labels, dialogs, tabs, focus handling.
+  `Drawer`/`Modal`/`Tabs` in `ui.tsx`; focus kept in the card when a call ends
+- [x] **9c State and announcements:** no color-only state; live regions (`announce.ts`,
+  rate-limited `Announcer`)
+- [x] **9d Themes and contrast:** theme variables, light theme, focus rings, contrast
+  script passing in both themes (`--control-line` for control borders; `make test`)
+- [x] **9e Motion and text size:** reduced motion; `rem` and the UI scale setting
+  (`[display]` in config.toml; no sideways scroll at 200%, checked in the UI test)
+- [x] **9f Keyboard shortcuts:** the shortcuts, the "?" list, the off switch (Alt+…)
+- [ ] **9g Gate and docs:** done except the Orca walkthrough (by hand, to record in the PR).
+  Result: 0 axe violations over 63 scans (both themes), 23 UI checks. axe violations now fail the UI test (CI); the Orca
   walkthrough; user and developer guide; screenshots refreshed (`make docs-shots`, both
   themes where useful)
 - [ ] **9h Release:** full test runs, tag `v1.2.0-beta.3`

@@ -38,7 +38,7 @@ docker info --format '{{.SecurityOptions}}' | grep -q rootless || user=(--user "
 
 # The image has Playwright in /app/node_modules; run our script from /app/e2e.
 docker run --rm --network host --ipc host "${user[@]}" \
-  -e SVST_URL="http://localhost:$PORT" -e SHOTS=/shots \
+  -e SVST_URL="http://localhost:$PORT" -e SHOTS=/shots -e A11Y_STRICT="${A11Y_STRICT:-}" \
   -v "$PWD/frontend/e2e:/app/e2e:ro" -v "$PWD/$SHOTS:/shots" \
   --entrypoint bun "$IMAGE" e2e/ui-test.ts && status=0 || status=$?
 echo "screenshots: $SHOTS/"
