@@ -102,6 +102,15 @@ func redact(u *url.URL) string {
 	return c.String()
 }
 
+// redactRaw drops a password from a URL's user info, for logs and results.
+func redactRaw(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.User == nil {
+		return raw
+	}
+	return redact(u)
+}
+
 func readLocal(p string) ([]byte, error) {
 	if len(p) > 2 && p[0] == '/' && p[2] == ':' {
 		p = p[1:] // file:///C:/dir → C:/dir
@@ -133,7 +142,7 @@ func (f *Fetcher) httpClient() (*http.Client, error) {
 	if f.client != nil {
 		return f.client, nil
 	}
-	tc := &tls.Config{InsecureSkipVerify: f.Insecure} //nolint:gosec // user's choice, shown as insecure
+	tc := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: f.Insecure} //nolint:gosec // user's choice, shown as insecure
 	if f.CAFile != "" {
 		pem, err := os.ReadFile(f.CAFile)
 		if err != nil {
