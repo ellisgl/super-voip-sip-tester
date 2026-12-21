@@ -963,7 +963,101 @@ Each step is one or more PRs. 8a comes first, so everything after it goes throug
 - `main`: PR + all CI jobs green, no approval required, the owner can bypass.
 - Optimizations: profile and fix, no numeric target.
 
-### Phase 9: a11y checks and fixes
+### Phase 9: a11y checks and fixes v1.2.0-beta.3
+
+Planned 2026-12-20. Make the app usable by keyboard and screen reader, and readable for
+people who need more contrast, larger text or less motion. Target: **WCAG 2.2 AA**.
+
+Where things stand (2026-12-20): about 2,400 lines of TSX. 86 real `<button>`s and 75
+`<label>`s, but no ARIA attributes or roles at all. 14 clickable `<div>`/`<span>`s can't
+be reached by keyboard. Icon buttons are named only by `title`. Lamps, LEDs and
+registration badges show state by color alone. Nothing announces an incoming call, a
+registration change or a test result. Only a dark theme; sizes in `px`; no
+`prefers-reduced-motion`. The UI test (Playwright, headless Chromium) covers 21 checks.
+
+#### 9.1 Checks
+- **axe-core in the UI test** (MPL-2.0, test-only dev dependency, not shipped; check it
+  against the no-GPL rule and add it to `THIRD_PARTY_NOTICES` only if bundled, which it
+  isn't). Run it on every screen the UI test visits (main, phone card in a call, gear
+  panel and its tabs, scenarios, PBX console, emulated phone keys, dialogs), in both
+  themes. Any violation at the WCAG 2.2 A/AA tags fails the UI test, so CI.
+  An exception needs a comment saying why.
+- **Keyboard checks in the UI test:** reach and use the main controls with Tab, Enter,
+  Space and Escape only (dial and answer, hang up, open and close the gear panel, run a
+  scenario, connect a PBX console), with visible focus at each step. Dialogs and panels
+  trap focus and give it back when closed.
+- **Contrast:** axe covers text. Also check non-text contrast (3:1: borders, lamps, focus
+  rings, LEDs) with a small script over the theme variables, for both themes.
+- **Orca (Linux) by hand**, with the app built for real (WebKitGTK exposes the page over
+  AT-SPI): the walkthrough in 9.5. Findings go into fixes or notes.
+
+#### 9.2 Fixes (expected, from the survey)
+- **Semantics:** clickable `div`/`span`s become `<button>`s (or get role, tabindex and
+  key handlers where a button can't fit); icon buttons get `aria-label`; groups get
+  headings or `aria-label` (each phone card is a region named after the phone); the
+  gear panel, scenario panel and PBX console are dialogs (`role="dialog"`, labelled,
+  focus trapped, Escape closes); tabs use the tab pattern; form errors are tied to
+  their fields (`aria-describedby`, `aria-invalid`).
+- **State not by color alone:** lamps, LEDs, registration badges and audio-check results
+  also carry text or a shape (and an accessible name such as "BLF 1006: busy").
+- **Announcements:** one polite live region for registration changes, call progress and
+  test results; an assertive one for an incoming call. Rate-limited, so a busy
+  scenario run doesn't flood the reader.
+- **Focus:** a visible focus ring everywhere (`:focus-visible`, 3:1 against both
+  themes); focus moves somewhere sensible when a panel opens or a phone is removed.
+- **Names and language:** `lang` on the document, page titles per view, links that say
+  where they go.
+
+#### 9.3 Display options (settings, saved in the config)
+- **Light theme:** follow the system (`prefers-color-scheme`), with an override (system,
+  light, dark). Both themes meet the contrast checks; the theme variables in `style.css`
+  become the only place colors live.
+- **Reduced motion:** honor `prefers-reduced-motion`, with an override. Ringing and held
+  lamps stop pulsing and show steady colors plus text. (Today's fastest pulse, 0.4 s
+  alternate, is under 3 flashes a second, so 2.3.1 is met already.)
+- **Text size:** a UI scale setting (100–200%). Sizes move from `px` to `rem` so that the
+  scale, and browser zoom in server mode, work; the layout reflows at 200% without
+  horizontal scrolling for the main view (1.4.10 at a 320-px-wide window is a stretch
+  goal: the phone grid already goes to one column when narrow).
+- **Keyboard shortcuts:** documented, all with a modifier, so typing in a field never
+  triggers one (2.1.4). For the selected phone: answer, hang up, hold, focus the dial
+  field; next/previous phone; open the gear panel; run the selected scenario. A "?"
+  button lists them. Shortcuts can be turned off.
+
+#### 9.4 Docs
+User guide: an "Accessibility" section (shortcuts, display options, what a screen reader
+announces). Developer guide: how the a11y checks run and the rules for new UI (real
+buttons, a label for every control, no color-only state, add the screen to the axe
+list). README: a line in Features. `SECURITY.md` is unaffected.
+
+#### 9.5 Orca walkthrough (manual, recorded in the PR)
+Start the app with Orca on; add a phone and register it; dial between two phones, answer
+by keyboard, hear the audio-check result announced; hang up; open the gear panel and
+change the codec; run a scenario and hear the result; open the PBX console, connect a lab
+preset and run a command; switch theme and text size. Note what Orca reads at each step.
+
+#### 9.6 Steps
+- [ ] **9a Checks first:** axe-core and keyboard checks in the UI test, run as a report
+  only, to list every finding; the non-text contrast script
+- [ ] **9b Semantics and keyboard:** buttons, labels, dialogs, tabs, focus handling
+- [ ] **9c State and announcements:** no color-only state; live regions
+- [ ] **9d Themes and contrast:** theme variables, light theme, focus rings, contrast
+  script passing in both themes
+- [ ] **9e Motion and text size:** reduced motion; `rem` and the UI scale setting
+- [ ] **9f Keyboard shortcuts:** the shortcuts, the "?" list, the off switch
+- [ ] **9g Gate and docs:** axe violations now fail the UI test (CI); the Orca
+  walkthrough; user and developer guide; screenshots refreshed (`make docs-shots`, both
+  themes where useful)
+- [ ] **9h Release:** full test runs, tag `v1.2.0-beta.3`
+
+Each step is a branch and a PR with green CI, as in Phase 8.
+
+#### 9.7 Decisions (2026-12-20)
+- Target WCAG 2.2 AA.
+- Automated checks: axe-core in the UI test, failing CI on violations (from 9g; report
+  only while the fixes land).
+- Screen reader tested by hand: Orca on Linux.
+- Display options: light theme, reduced motion, text size, keyboard shortcuts.
 
 ---
 
