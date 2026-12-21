@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -91,8 +92,11 @@ func Run(ctx context.Context, req Request) *Result {
 	if !strings.HasSuffix(base, "/") && !looksLikeFile(base) {
 		base += "/"
 	}
-	r.BaseURL = base
-	r.logf("%s: %s, MAC %s, from %s (%s)", m.DisplayName(), m.Format, r.MAC, base, r.Source)
+	r.BaseURL = redactRaw(base)
+	if req.Prov.Insecure && (strings.HasPrefix(base, "https:") || strings.HasPrefix(base, "ftps:")) {
+		r.note("warn", "", 0, "", "the server's certificate is not verified (insecure): anyone in between can serve these files")
+	}
+	r.logf("%s: %s, MAC %s, from %s (%s)", m.DisplayName(), m.Format, r.MAC, r.BaseURL, r.Source)
 
 	seen := map[string]bool{}
 	get := func(name, u string, optional bool) ([]byte, bool) {
@@ -101,12 +105,12 @@ func Run(ctx context.Context, req Request) *Result {
 		}
 		seen[u] = true
 		b, err := f.Fetch(ctx, u)
-		file := File{Name: name, URL: u, Size: len(b), Data: b}
+		file := File{Name: name, URL: redactRaw(u), Size: len(b), Data: b}
 		switch {
 		case errors.Is(err, ErrNotFound):
 			file.Status = "missing"
 			if !optional {
-				r.note("error", name, 0, "", "not found at %s", u)
+				r.note("error", name, 0, "", "not found at %s", redactRaw(u))
 			}
 		case err != nil:
 			file.Status, file.Error = "error", err.Error()
@@ -170,6 +174,10 @@ func Run(ctx context.Context, req Request) *Result {
 			if seen[u] || chased >= MaxChased {
 				continue
 			}
+			if err := chaseAllowed(base, u); err != nil {
+				r.note("warn", "", 0, "", "%s: %v", name, err)
+				continue
+			}
 			chased++
 			if b, ok := get(fileBase(name), u, false); ok {
 				apply(fileBase(name), b)
@@ -184,7 +192,12 @@ func Run(ctx context.Context, req Request) *Result {
 				break
 			}
 			chased++
-			if b, ok := get(name, resolve(base, name), false); ok {
+			u := resolve(base, name)
+			if err := chaseAllowed(base, u); err != nil {
+				r.note("warn", "", 0, "", "%s: %v", name, err)
+				continue
+			}
+			if b, ok := get(name, u, false); ok {
 				got = append(got, [2]string{name, string(b)})
 			}
 		}
@@ -255,6 +268,28 @@ func resolve(base, name string) string {
 		return base + name
 	}
 	return b.ResolveReference(ref).String()
+}
+
+// chaseAllowed checks a file a provisioning file points to. Those names come from the
+// server: a phone can follow them to other servers, but nothing from the network may
+// make us read local files, and a local profile may only point inside its own folder.
+func chaseAllowed(base, u string) error {
+	pu, err := url.Parse(u)
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(pu.Scheme, "file") {
+		return nil
+	}
+	pb, err := url.Parse(base)
+	if err != nil || !strings.EqualFold(pb.Scheme, "file") {
+		return fmt.Errorf("a server's file may not point to a local file")
+	}
+	dir := path.Dir(pb.Path + "x") // base ends in / for a folder
+	if p := path.Clean(pu.Path); p != dir && !strings.HasPrefix(p, strings.TrimSuffix(dir, "/")+"/") {
+		return fmt.Errorf("outside the provisioning folder")
+	}
+	return nil
 }
 
 // spaMacros expands SPA profile rule macros: $MA (MAC, lower case), $MAU (upper),

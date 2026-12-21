@@ -165,7 +165,7 @@ func (s *PhoneService) ExportSIPLog(sel []app.LogSel, format string) (string, er
 	if !strings.HasSuffix(strings.ToLower(path), "."+format) {
 		path += "." + format
 	}
-	return path, os.WriteFile(path, buf.Bytes(), 0o644)
+	return path, os.WriteFile(path, buf.Bytes(), 0o600) // SIP messages: only the user's
 }
 func (s *PhoneService) SetAutoAnswer(id string, on bool) error { return s.m.SetAutoAnswer(id, on) }
 func (s *PhoneService) SetEarlyMedia(id string, on bool) error { return s.m.SetEarlyMedia(id, on) }
@@ -273,7 +273,7 @@ func (s *PhoneService) ExportPBXEvents(id, filter string) (string, error) {
 	if err != nil || path == "" {
 		return "", err
 	}
-	return path, os.WriteFile(path, []byte(text), 0o644)
+	return path, os.WriteFile(path, []byte(text), 0o600) // PBX output: only the user's
 }
 
 // PBXViews returns an ARI connection's channels, bridges and endpoints.

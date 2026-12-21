@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
+	"regexp"
 	"time"
 )
 
@@ -17,7 +18,7 @@ func WriteText(w io.Writer, msgs []Message) error {
 			from, to = m.Remote, m.Local
 		}
 		ts := time.UnixMicro(m.Time).Format("2006-01-02 15:04:05.000000")
-		if _, err := fmt.Fprintf(w, "=== %s %s %s %s %s %s ===\n%s\n\n", ts, m.Dir, m.Transport, from, arrow, to, m.Raw); err != nil {
+		if _, err := fmt.Fprintf(w, "=== %s %s %s %s %s %s ===\n%s\n\n", ts, m.Dir, m.Transport, from, arrow, to, Redact(m.Raw)); err != nil {
 			return err
 		}
 	}
@@ -43,7 +44,7 @@ func WritePCAP(w io.Writer, msgs []Message) error {
 		if m.Dir == "in" {
 			src, dst = dst, src
 		}
-		pkt := udpPacket(src, dst, []byte(m.Raw))
+		pkt := udpPacket(src, dst, []byte(Redact(m.Raw)))
 		rec := make([]byte, 16)
 		binary.LittleEndian.PutUint32(rec[0:], uint32(m.Time/1e6))
 		binary.LittleEndian.PutUint32(rec[4:], uint32(m.Time%1e6))
@@ -127,4 +128,13 @@ func checksum(b []byte, sum uint32) uint16 {
 		sum = sum&0xffff + sum>>16
 	}
 	return ^uint16(sum)
+}
+
+// authResponse is the digest response in an Authorization or Proxy-Authorization header.
+var authResponse = regexp.MustCompile(`(?im)^((?:proxy-)?authorization:[^\r\n]*?\bresponse=)("[^"\r\n]*"|[^,\s]*)`)
+
+// Redact hides digest responses in a message for exports: with the nonce, a response
+// lets anyone try passwords offline. The in-app log keeps the whole message.
+func Redact(raw string) string {
+	return authResponse.ReplaceAllString(raw, `${1}"(redacted)"`)
 }

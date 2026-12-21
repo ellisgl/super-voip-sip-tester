@@ -118,3 +118,7 @@ maintainer merges it once CI is green.
 - Report bugs with the PBX and its version, the profile (transport, media, codecs), and a
   SIP log export (`.txt` or `.pcap`). Remove passwords and hostnames you don't want to
   share.
+
+## Security
+
+Report vulnerabilities privately, as `SECURITY.md` says, not in a public issue.

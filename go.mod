@@ -6,7 +6,7 @@ require (
 	github.com/emiago/diago v0.42.2
 	github.com/emiago/sipgo v1.7.5
 	github.com/gen2brain/malgo v0.11.28
-	github.com/gobwas/ws v1.6.0
+	github.com/gobwas/ws v1.6.1
 	github.com/google/uuid v1.6.0
 	github.com/gotranspile/g722 v0.0.0-20240123003956-384a1bb16a19
 	github.com/hunydev/g729 v0.2.2
@@ -15,7 +15,7 @@ require (
 	github.com/miekg/dns v1.1.74
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/pin/tftp/v3 v3.2.0
-	github.com/pion/rtcp v1.2.16
+	github.com/pion/rtcp v1.2.21
 	github.com/wailsapp/wails/v3 v3.1.0
 	github.com/zaf/g711 v1.4.0
 	github.com/zalando/go-keyring v0.2.9

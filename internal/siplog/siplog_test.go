@@ -140,3 +140,19 @@ func TestFrameHugeLength(t *testing.T) {
 		t.Errorf("%d stream buffers kept", len(r.streams))
 	}
 }
+
+func TestRedact(t *testing.T) {
+	in := "REGISTER sip:lab SIP/2.0\r\nAuthorization: Digest username=\"1001\", realm=\"lab\", nonce=\"n1\", uri=\"sip:lab\", response=\"0123abcd\", algorithm=MD5\r\n" +
+		"proxy-authorization: Digest username=\"1001\",response=feed99,nonce=\"n2\"\r\nX-Note: response=\"keep\"\r\n\r\n"
+	out := Redact(in)
+	for _, gone := range []string{"0123abcd", "feed99"} {
+		if strings.Contains(out, gone) {
+			t.Errorf("%s still in %q", gone, out)
+		}
+	}
+	for _, kept := range []string{`username="1001"`, `nonce="n1"`, "algorithm=MD5", `X-Note: response="keep"`} {
+		if !strings.Contains(out, kept) {
+			t.Errorf("%s missing from %q", kept, out)
+		}
+	}
+}

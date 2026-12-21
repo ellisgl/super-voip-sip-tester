@@ -277,3 +277,45 @@ func TestImportFiles(t *testing.T) {
 		t.Fatalf("accounts %+v notes %v", r.Accounts, r.Notes)
 	}
 }
+
+func TestChaseAllowed(t *testing.T) {
+	for _, c := range []struct {
+		base, u string
+		ok      bool
+	}{
+		{"http://pbx/p/", "http://other/x.xml", true},
+		{"tftp://pbx/", "tftp://pbx/a.cfg", true},
+		{"http://pbx/p/", "file:///etc/passwd", false},
+		{"tftp://pbx/", "FILE:///home/u/.ssh/id_rsa", false},
+		{"file:///home/u/prov/", "file:///home/u/prov/a.cfg", true},
+		{"file:///home/u/prov/", "file:///home/u/prov/sub/b.cfg", true},
+		{"file:///home/u/prov/", "file:///home/u/prov/../x.cfg", false},
+		{"file:///home/u/prov/", "file:///home/u/provx/a.cfg", false},
+		{"file:///home/u/prov/main.cfg", "file:///home/u/prov/a.cfg", true},
+	} {
+		if err := chaseAllowed(c.base, c.u); (err == nil) != c.ok {
+			t.Errorf("%s → %s: %v", c.base, c.u, err)
+		}
+	}
+	// End to end: a local profile naming a file outside its folder.
+	ip := model(t, "polycom-ip331")
+	base := dir(t, map[string]string{"0004f2a00008.cfg": `<APPLICATION CONFIG_FILES="file:///etc/hostname"/>`})
+	r := Run(context.Background(), Request{Model: ip, MAC: "00:04:f2:a0:00:08", Prov: config.Provisioning{URL: base}})
+	for _, f := range r.Files {
+		if strings.Contains(f.URL, "/etc/") {
+			t.Errorf("fetched %s", f.URL)
+		}
+	}
+	if !hasNote(r, "warn", "outside the provisioning folder") {
+		t.Errorf("notes %v", r.Notes)
+	}
+}
+
+func TestRedactRaw(t *testing.T) {
+	if got := redactRaw("http://u:secret@pbx/p/"); strings.Contains(got, "secret") || !strings.Contains(got, "u@pbx") {
+		t.Errorf("got %s", got)
+	}
+	if got := redactRaw("tftp://pbx/"); got != "tftp://pbx/" {
+		t.Errorf("got %s", got)
+	}
+}

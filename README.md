@@ -121,6 +121,11 @@ make PUREGO=1 # no cgo: no Opus and no audio devices
 (Asterisk + FreeSWITCH) and the integration and UI tests. The
 [developer guide](docs/developer-guide.md) explains how the code works and how to extend it.
 
+## Security
+
+What the app does with passwords, certificates and untrusted input, and how to report a
+vulnerability: [SECURITY.md](SECURITY.md).
+
 ## License
 
 BSD-3-Clause © EllisGL. Third-party licenses are in

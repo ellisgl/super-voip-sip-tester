@@ -939,7 +939,15 @@ No numeric target: profile the usual workloads and fix what stands out.
 - [x] **8a Protect `main`:** the ruleset (8.1); check CI on a PR from a branch; CONTRIBUTING.md
 - [x] **8b Tooling:** `make lint` (govulncheck, staticcheck) and the CI step; fix what they find
 - [x] **8c Fuzz tests:** parsers and `CheckReadOnly`; fix what they find
-- [ ] **8d Security review:** the 8.3 list; fixes, and notes for what stays
+- [x] **8d Security review:** the 8.3 list; fixes, and notes for what stays. Fixed: a
+  provisioning server could make us read local files (chased `file://` names); digest
+  responses in SIP exports (redacted); passwords in provisioning URLs shown and logged;
+  exports world-readable; insecure TLS not visible (phone card, PBX console, provisioning
+  note); PBX connections without TLS now warned about; provisioning HTTPS without a TLS
+  minimum. Checked, fine: lab and provd listen on `LAB_BIND_IP` only; server mode is
+  localhost with a Host guard; recordings, scenario saves and exports can't be steered
+  elsewhere; goroutines end with their call or phone. Deps: gobwas/ws v1.6.1, pion/rtcp
+  v1.2.21. What stays: `SECURITY.md` (Known limits).
 - [ ] **8e Comments, Go:** package/file/exported docs, "why" comments; the doc-comment test
 - [ ] **8f Comments, frontend + guide:** TS comments; "Reading this code" in the developer guide
 - [ ] **8g Profiling and optimizations:** pprof hook, benchmarks, fixes with numbers
