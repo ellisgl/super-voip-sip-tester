@@ -336,6 +336,7 @@ func TestLabReferReceived(t *testing.T) {
 	if err := dg.ServeBackground(ctx, func(*diago.DialogServerSession) {}); err != nil {
 		t.Fatal(err)
 	}
+	waitUDPListener(ua) // as a phone does: else the INVITE may bind the port again
 	contact.UriParams = sip.NewParams()
 	d, _, err := dg.Invite(ctx, contact, diago.InviteOptions{})
 	if err != nil {
