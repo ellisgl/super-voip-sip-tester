@@ -43,6 +43,9 @@ func CheckReadOnly(k Kind, cmd string) error {
 		if err != nil {
 			return err
 		}
+		if _, err := amiWire(f, ""); err != nil {
+			return err
+		}
 		action := strings.ToLower(amiAction(f))
 		if action == "command" {
 			for _, kv := range f {
@@ -57,7 +60,13 @@ func CheckReadOnly(k Kind, cmd string) error {
 		}
 	case ESL:
 		cmd = strings.TrimSpace(cmd)
+		if _, err := eslWire(cmd); err != nil {
+			return err
+		}
 		if strings.HasPrefix(cmd, "/") {
+			if strings.Contains(cmd, "\n") {
+				return &ErrReadOnly{Why: "raw commands other than one-line event subscriptions"}
+			}
 			w := strings.Fields(cmd[1:])
 			if len(w) > 0 && (w[0] == "event" || w[0] == "nixevent" || w[0] == "noevents" || w[0] == "filter") {
 				return nil

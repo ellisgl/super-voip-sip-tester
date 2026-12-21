@@ -32,10 +32,14 @@ type eslMsg struct {
 
 func readESLMsg(r *bufio.Reader) (eslMsg, error) {
 	m := eslMsg{headers: map[string]string{}}
+	size := 0
 	for {
-		line, err := r.ReadString('\n')
+		line, err := readLine(r)
 		if err != nil {
 			return m, err
+		}
+		if size += len(line); size > maxMessage {
+			return m, errTooLong
 		}
 		t := strings.TrimRight(line, "\r\n")
 		if t == "" {
@@ -48,6 +52,9 @@ func readESLMsg(r *bufio.Reader) (eslMsg, error) {
 		m.headers[strings.TrimSpace(k)] = strings.TrimSpace(v)
 	}
 	if n, err := strconv.Atoi(m.headers["Content-Length"]); err == nil && n > 0 {
+		if n > maxMessage {
+			return m, errTooLong
+		}
 		b := make([]byte, n)
 		if _, err := io.ReadFull(r, b); err != nil {
 			return m, err
@@ -183,11 +190,38 @@ func (e *eslClient) Command(ctx context.Context, cmd string) (Response, error) {
 	if cmd == "" {
 		return Response{}, fmt.Errorf("empty command")
 	}
-	if strings.HasPrefix(cmd, "/") {
-		return e.raw(ctx, cmd[1:])
+	w, err := eslWire(cmd)
+	if err != nil {
+		return Response{}, err
+	}
+	return e.raw(ctx, w)
+}
+
+// eslWire is a console command as sent, without the final blank line: "api <cmd>", or
+// a raw command (given with a leading /). A blank line ends a command, so one inside
+// would send a second: refused, like a line break in an API command.
+func eslWire(cmd string) (string, error) {
+	cmd = strings.TrimSpace(cmd)
+	if strings.ContainsRune(cmd, '\r') {
+		return "", fmt.Errorf("no carriage returns in event-socket commands")
+	}
+	if raw, ok := strings.CutPrefix(cmd, "/"); ok {
+		raw = strings.TrimSpace(raw)
+		if raw == "" || strings.Contains(raw, "\n\n") {
+			return "", fmt.Errorf("a raw command is one block of lines, without blank lines")
+		}
+		for ln := range strings.SplitSeq(raw, "\n") {
+			if strings.TrimSpace(ln) == "" {
+				return "", fmt.Errorf("a raw command is one block of lines, without blank lines")
+			}
+		}
+		return raw, nil
+	}
+	if cmd == "" {
+		return "", fmt.Errorf("empty command")
 	}
 	if strings.Contains(cmd, "\n") {
-		return Response{}, fmt.Errorf("an API command is one line (raw commands start with /)")
+		return "", fmt.Errorf("an API command is one line (raw commands start with /)")
 	}
-	return e.raw(ctx, "api "+cmd)
+	return "api " + cmd, nil
 }
