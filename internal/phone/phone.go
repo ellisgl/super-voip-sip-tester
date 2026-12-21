@@ -446,7 +446,7 @@ func (p *Phone) registerOnce(ctx context.Context, gen int) error {
 	p.mu.Unlock()
 	rctx, cancel := context.WithTimeout(ctx, registerTimeout)
 	t0 := time.Now()
-	err = reg.Register(rctx)
+	err = noPanic("register", func() error { return reg.Register(rctx) })
 	took := max(time.Since(t0).Milliseconds(), 1)
 	cancel()
 	if err != nil {
@@ -461,7 +461,7 @@ func (p *Phone) registerOnce(ctx context.Context, gen int) error {
 	p.mu.Unlock()
 	p.setReg(gen, RegRegistered, 200, "OK")
 	go p.startSubs()
-	if err := reg.QualifyLoop(ctx); err != nil && ctx.Err() == nil && !p.stale(gen) {
+	if err := noPanic("refresh", func() error { return reg.QualifyLoop(ctx) }); err != nil && ctx.Err() == nil && !p.stale(gen) {
 		code, reason := sipError(err)
 		p.setReg(gen, RegFailed, code, "refresh failed: "+reason)
 		return err
@@ -480,7 +480,7 @@ func (p *Phone) Unregister() {
 	p.mu.Unlock()
 	if reg != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		_ = reg.Unregister(ctx)
+		_ = noPanic("unregister", func() error { return reg.Unregister(ctx) })
 		cancel()
 	}
 	p.mu.Lock()
@@ -668,4 +668,17 @@ func parseInfoDTMF(contentType string, body []byte) (rune, bool) {
 		return rune(strings.ToUpper(v)[0]), true
 	}
 	return 0, false
+}
+
+// noPanic runs a call into diago's RegisterTransaction and turns a panic into an error.
+// sipgo's Client.Do returns (nil, nil) when a transaction ends without a response, e.g.
+// when the phone stops at the same moment, and diago then reads the nil response's
+// status. A panic there would take the whole app down.
+func noPanic(what string, fn func() error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("%s: no response (transaction ended): %v", what, r)
+		}
+	}()
+	return fn()
 }
