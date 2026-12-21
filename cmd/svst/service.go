@@ -170,6 +170,9 @@ func (s *PhoneService) ExportSIPLog(sel []app.LogSel, format string) (string, er
 func (s *PhoneService) SetAutoAnswer(id string, on bool) error { return s.m.SetAutoAnswer(id, on) }
 func (s *PhoneService) SetEarlyMedia(id string, on bool) error { return s.m.SetEarlyMedia(id, on) }
 
+// SetDisplay saves the display settings: theme, motion, text size, shortcuts (Phase 9).
+func (s *PhoneService) SetDisplay(d config.Display) error { return s.m.SetDisplay(d) }
+
 // Emulated phones (Phase 6).
 
 // PressKey presses a key of an emulated phone (module 0 = the phone body). It returns

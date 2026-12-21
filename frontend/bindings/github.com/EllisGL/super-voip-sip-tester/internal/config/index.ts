@@ -17,6 +17,7 @@ export type {
     Account,
     Audio,
     DHCPOption,
+    Display,
     Key,
     PBXConn,
     PhoneSlot,
