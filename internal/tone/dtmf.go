@@ -31,6 +31,7 @@ type DTMFGen struct {
 	pl, ph    float64 // phases
 }
 
+// DTMF timing for generated keys.
 const (
 	DTMFToneMS = 100
 	DTMFGapMS  = 60
@@ -45,8 +46,10 @@ func (g *DTMFGen) Start(key rune) bool {
 	return true
 }
 
+// Done reports whether every key has been played.
 func (g *DTMFGen) Done() bool { return g.pos >= g.len }
 
+// Fill writes the next samples (tones and gaps) into pcm.
 func (g *DTMFGen) Fill(pcm []int16) {
 	lo, hi, _ := DTMFFreqs(g.key)
 	tone := int(g.Rate) * DTMFToneMS / 1000
@@ -73,8 +76,13 @@ type DTMFDetector struct {
 	cand    rune // key seen in the previous block (0: none)
 	emitted rune // key last reported and still present (0: re-armed)
 	quiet   int  // blocks without the emitted key
+
+	bank     *goertzelBank // dtmfLow then dtmfHigh, built for bankRate
+	bankRate float64
+	pow      [8]float64
 }
 
+// NewDTMFDetector makes an in-band DTMF detector at rate Hz; onKey gets each key once.
 func NewDTMFDetector(rate float64, onKey func(rune)) *DTMFDetector {
 	return &DTMFDetector{Rate: rate, OnKey: onKey, block: make([]int16, int(rate)/40)}
 }
@@ -86,6 +94,7 @@ const (
 	dtmfPurity  = 0.6   // share of the block's power in the two tones
 )
 
+// Write feeds received audio to the detector.
 func (d *DTMFDetector) Write(pcm []int16) {
 	for len(pcm) > 0 {
 		c := copy(d.block[d.n:], pcm)
@@ -121,8 +130,12 @@ func (d *DTMFDetector) step(k rune) {
 }
 
 func (d *DTMFDetector) classify() rune {
-	li, lp, lnext := strongest(d.block, dtmfLow[:], d.Rate)
-	hi, hp, hnext := strongest(d.block, dtmfHigh[:], d.Rate)
+	if d.bank == nil || d.bankRate != d.Rate {
+		d.bank, d.bankRate = newGoertzelBank(append(dtmfLow[:], dtmfHigh[:]...), d.Rate), d.Rate
+	}
+	d.bank.powers(d.block, d.pow[:])
+	li, lp, lnext := strongest(d.pow[:4])
+	hi, hp, hnext := strongest(d.pow[4:])
 	ldb, hdb := DB(lp), DB(hp)
 	if ldb < dtmfMinDB || hdb < dtmfMinDB {
 		return 0
@@ -143,9 +156,9 @@ func (d *DTMFDetector) classify() rune {
 	return rune(dtmfKeys[li*4+hi])
 }
 
-func strongest(pcm []int16, freqs []float64, rate float64) (idx int, best, next float64) {
-	for i, f := range freqs {
-		p := Power(pcm, f, rate)
+// strongest returns the index and power of the largest of powers, and the runner-up's power.
+func strongest(powers []float64) (idx int, best, next float64) {
+	for i, p := range powers {
 		if p > best {
 			idx, best, next = i, p, best
 		} else if p > next {

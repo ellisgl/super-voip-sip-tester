@@ -11,6 +11,7 @@ type Generator struct {
 	phase      float64
 }
 
+// Fill writes the next samples of the tone into pcm.
 func (g *Generator) Fill(pcm []int16) {
 	step := 2 * math.Pi * g.Freq / g.Rate
 	amp := g.Amplitude * 32767
@@ -67,10 +68,12 @@ type Result struct {
 // Heard means the far-end tone is clearly present: above -40 dBFS and 20 dB over our own tone.
 func (r Result) Heard() bool { return r.Blocks > 0 && r.WantDB > -40 && r.WantDB-r.OtherDB > 20 }
 
+// NewDetector measures the want and other tones in audio at rate Hz, in 100 ms blocks.
 func NewDetector(rate, want, other float64) *Detector {
 	return &Detector{Rate: rate, Want: want, Other: other, block: make([]int16, int(rate)/10)} // 100 ms blocks
 }
 
+// Write feeds audio to the detector.
 func (d *Detector) Write(pcm []int16) {
 	for len(pcm) > 0 {
 		c := copy(d.block[d.n:], pcm)
@@ -85,6 +88,7 @@ func (d *Detector) Write(pcm []int16) {
 	}
 }
 
+// Result is the average level of both tones so far.
 func (d *Detector) Result() Result {
 	if d.blocks == 0 {
 		return Result{WantDB: -150, OtherDB: -150}

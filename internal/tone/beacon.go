@@ -28,10 +28,12 @@ type Beacon struct {
 	phase       float64
 }
 
+// NewBeacon makes the ID beacon of a phone's line at rate Hz.
 func NewBeacon(phone, line int, rate, amplitude float64) *Beacon {
 	return &Beacon{Phone: phone, Line: line, Rate: rate, Amplitude: amplitude}
 }
 
+// Fill writes the next samples of the beacon into pcm.
 func (b *Beacon) Fill(pcm []int16) {
 	sym := int(b.Rate) * BeaconSymbolMS / 1000
 	freqs := [beaconCycle]float64{IDFreq(b.Phone), IDFreq(b.Phone), IDFreqs[LineFreqIndex(b.Phone, b.Line)]}
@@ -55,6 +57,7 @@ type BeaconHeard struct {
 	Blocks  int     // blocks in the window
 }
 
+// Clear reports whether a beacon was clearly heard.
 func (h BeaconHeard) Clear() bool { return h.Phone >= 0 }
 
 // BeaconDetector classifies 100 ms blocks by their dominant ID tone over a sliding
@@ -67,6 +70,11 @@ type BeaconDetector struct {
 	ring   [12]blockResult
 	head   int
 	filled int
+
+	bank     *goertzelBank // the ID tones below Nyquist, built for bankRate
+	bankRate float64
+	bankIdx  []int     // bank filter -> IDFreqs index
+	pow      []float64 // last block's powers, by bank filter
 }
 
 type blockResult struct {
@@ -81,10 +89,12 @@ const (
 	beaconMinLine  = 2     // clean blocks of the line tone needed
 )
 
+// NewBeaconDetector makes a detector for audio at rate Hz.
 func NewBeaconDetector(rate float64) *BeaconDetector {
 	return &BeaconDetector{Rate: rate, block: make([]int16, int(rate)/10)}
 }
 
+// Write feeds received audio to the detector.
 func (d *BeaconDetector) Write(pcm []int16) {
 	for len(pcm) > 0 {
 		c := copy(d.block[d.n:], pcm)
@@ -101,13 +111,22 @@ func (d *BeaconDetector) Write(pcm []int16) {
 }
 
 func (d *BeaconDetector) classify() blockResult {
+	if d.bank == nil || d.bankRate != d.Rate {
+		var freqs []float64
+		d.bankIdx = d.bankIdx[:0]
+		for i, f := range IDFreqs {
+			if f < d.Rate/2 {
+				freqs = append(freqs, f)
+				d.bankIdx = append(d.bankIdx, i)
+			}
+		}
+		d.bank, d.bankRate, d.pow = newGoertzelBank(freqs, d.Rate), d.Rate, make([]float64, len(freqs))
+	}
+	d.bank.powers(d.block, d.pow)
 	best, second := -1, -1
 	var pb, ps float64
-	for i, f := range IDFreqs {
-		if f >= d.Rate/2 {
-			continue
-		}
-		p := Power(d.block, f, d.Rate)
+	for j, p := range d.pow {
+		i := d.bankIdx[j]
 		switch {
 		case best < 0 || p > pb:
 			best, second, ps, pb = i, best, pb, p
@@ -121,6 +140,7 @@ func (d *BeaconDetector) classify() blockResult {
 	return blockResult{idx: best, power: pb}
 }
 
+// Heard is what the detector hears now (over its sliding window).
 func (d *BeaconDetector) Heard() BeaconHeard {
 	h := BeaconHeard{Phone: -1, Line: -1, LevelDB: -150, Blocks: d.filled}
 	counts := make([]int, len(IDFreqs))
