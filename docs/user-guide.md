@@ -35,7 +35,7 @@ folder, readable only by you. The file name is a reminder that it is plain text.
 
 From top to bottom:
 
-- **Header:** the beacon colour, the name and the identity (`user@domain`). The buttons
+- **Header:** the beacon colour, the name, the model badge (for an emulated phone) and the identity (`user@domain`). The buttons
   are 📊 diagnostics, ☰ SIP log, ⏻ connect/disconnect and ⚙ settings.
 - **Badge:** the registration state and how long the last REGISTER took.
 - **Connection line:** transport, media and server, plus how the server was found (DNS
@@ -66,6 +66,8 @@ what every phone hears:
 | `Rx: no audio ✗` | Packets arrive but they are silent |
 | `Rx: waiting for audio…` | No RTP has arrived yet |
 | `Tx: heard by Phone 2 L1 ✓` | The phone we called hears us |
+| `Tx: echoed back ✓` | An echo test returns our own beacon |
+| `Tx: checking…` | No verdict yet |
 | `Tx: Phone 2 L1 does not hear us ✗` | We hear them but they don't hear us: one-way audio |
 | `Tx: far end is not one of these phones` | Nothing can confirm what we send (an external number, an IVR) |
 | `Tx: sending WAV (not checked)` | This phone sends a WAV, the microphone or silence instead of the beacon |
@@ -202,9 +204,11 @@ module** and how many, then the **Setup**:
 ![The Model section of the settings panel, with a BLF key](screenshots/04c-gear-model.png)
 
 On the card, a model badge shows next to the name and the **key panel** below the
-display: one key per line or programmable key, with its lamp (idle green, ringing
-flashing, busy red, offline grey), tabs for the expansion modules and their pages, the
-message-waiting ✉ and a **DND** button. Click a key to use it: BLF, presence and speed
+display: one key per line or programmable key, with its lamp. Lamps differ by shape as
+well as colour: idle is a hollow green square, busy a solid red one, held is half filled,
+ringing has a ring around it and flashes, and offline has a dashed grey outline. The
+panel also has tabs for the expansion modules and their pages, the message-waiting ✉
+and a **DND** button. Click a key to use it: BLF, presence and speed
 dial keys dial; a flashing BLF key with a pickup prefix picks up the call; line keys
 select the line. Below the keys are the subscriptions (dialog, presence,
 message-summary) with their state, and the last check-sync the PBX sent.
@@ -365,7 +369,6 @@ every control and hears what changes, and nothing is shown by colour alone.
 - **Motion:** follow the system, reduce or full. Reduced, the ringing and held lamps stop
   pulsing (they still differ by shape and by their names), and nothing flashes.
 - **Text size:** 100 to 200%. The layout reflows; the main view never scrolls sideways.
-  In server mode the browser's zoom works too.
 - **Keyboard shortcuts:** on or off.
 
 ![The light theme](screenshots/15-main-light.png)
