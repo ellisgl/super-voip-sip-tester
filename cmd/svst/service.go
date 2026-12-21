@@ -21,13 +21,12 @@ import (
 
 // PhoneService is the API the UI calls. Every method maps to app.Manager.
 type PhoneService struct {
-	m       *app.Manager
-	emit    app.Emitter
-	log     *slog.Logger
-	cfgDir  string
-	dir     string // the config folder in use
-	initErr error
-	scen    scenarioRunner
+	m      *app.Manager
+	emit   app.Emitter
+	log    *slog.Logger
+	cfgDir string
+	dir    string // the config folder in use
+	scen   scenarioRunner
 }
 
 // SaveResult is returned by profile/account saves: the saved item's ID and the phones

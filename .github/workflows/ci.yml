@@ -72,6 +72,12 @@ jobs:
         if: runner.os != 'Windows'
         run: make all VERSION=${GITHUB_SHA::12}
 
+      # Known vulnerabilities (govulncheck) and staticcheck; after Build, which makes
+      # frontend/dist for cmd/svst's embed. Once is enough: Linux only.
+      - name: Lint
+        if: runner.os == 'Linux'
+        run: make lint
+
       - name: Test and build (Windows)
         if: runner.os == 'Windows'
         shell: msys2 {0}

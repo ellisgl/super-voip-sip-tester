@@ -937,7 +937,7 @@ No numeric target: profile the usual workloads and fix what stands out.
 #### 8.5 Steps
 
 - [x] **8a Protect `main`:** the ruleset (8.1); check CI on a PR from a branch; CONTRIBUTING.md
-- [ ] **8b Tooling:** `make lint` (govulncheck, staticcheck) and the CI step; fix what they find
+- [x] **8b Tooling:** `make lint` (govulncheck, staticcheck) and the CI step; fix what they find
 - [ ] **8c Fuzz tests:** parsers and `CheckReadOnly`; fix what they find
 - [ ] **8d Security review:** the 8.3 list; fixes, and notes for what stays
 - [ ] **8e Comments, Go:** package/file/exported docs, "why" comments; the doc-comment test
@@ -976,7 +976,7 @@ Each step is one or more PRs. 8a comes first, so everything after it goes throug
 - Asterisk's `codec_opus` is a closed binary from Digium (x86_64 only). If arm64 matters (Apple Silicon Docker), use the open-source `asterisk-opus` module instead
 - Exact ID beacon encoding (decide after testing against codecs)
 - Pure-Go Opus fallback: none yet (a no-cgo build has no Opus). Decide whether that is acceptable or worth a decoder-only fallback
-- Report upstream to diago: legacy `RTP/SAVPF` profile, WS remote-target pinning (outgoing and incoming), WebRTC DTMF payload type fixed at 101, WebRTC re-INVITE (hold) re-running ICE/DTLS; to sipgo: connection dial timeout
+- Report upstream to diago: `RegisterTransaction.doRequest` reads a nil response when sipgo's `Client.Do` returns (nil, nil) (a transaction that ended without one; we recover, `noPanic` in `internal/phone/phone.go`); legacy `RTP/SAVPF` profile, WS remote-target pinning (outgoing and incoming), WebRTC DTMF payload type fixed at 101, WebRTC re-INVITE (hold) re-running ICE/DTLS; to sipgo: connection dial timeout
 - Linux packaging: releases use the cgo build (GTK4/WebKitGTK 6); the purego build stays experimental
 - Code signing: macOS Developer ID and a Windows certificate are optional secrets in `release.yml`; without them macOS builds are ad-hoc signed (Gatekeeper asks once) and Windows shows SmartScreen
 - See about getting sponsorship from (OK - I know that's a bit of a reach, but might as well put it out in the universe):

@@ -47,6 +47,7 @@ make PUREGO=1   # no cgo: no Opus, no audio devices (experimental Wails backend)
 
 ```bash
 make test        # Go unit tests, vet, gofmt, tsc, bun test, scenario validation (no lab needed)
+make lint        # govulncheck (known vulnerabilities) and staticcheck; needs frontend/dist (make frontend)
 make -C lab up   # start the lab (the first run builds Asterisk: about 12 minutes; see docs/lab.md)
 make lab-test    # Go integration tests against the lab, with -race
 make scenarios   # the example scenarios through svst-cli; reports in bin/reports/
@@ -57,6 +58,8 @@ make -C lab down
 - Unit tests must pass **without the lab and without any audio device**. Device tests use
   miniaudio's null backend (`SVST_AUDIO_BACKEND=null`).
 - Integration tests are named `TestLab…` and skip unless `SVST_LAB=1`.
+- `make lint` must be clean (CI runs it). If staticcheck is wrong about a line, add a
+  `//lint:ignore <check> <why>` comment rather than turning the check off.
 - `make ui-test` saves screenshots in `bin/ui-shots/`. `make docs-shots` copies the README
   ones to `docs/screenshots/`.
 - Lab-only quirks (FreeSWITCH IPv6 workarounds, sample-rate re-INVITEs) are documented in

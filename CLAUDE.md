@@ -39,6 +39,7 @@ audio checks. See `PLAN.md` for the design and roadmap.
 
 ## Commands
 - `make` (cgo: needs `libgtk-4-dev libwebkitgtk-6.0-dev`) or `make PUREGO=1` (no cgo, no Opus): builds `bin/svst`
+- `make lint`: govulncheck + staticcheck (pinned, `go run`), also over `lab/provd`; CI runs it.
 - `make test` (Go tests, vet, gofmt, tsc, `bun test`, scenario validation; add `PUREGO=1` without the GTK headers), `make lab-test` (engine + manager + example scenarios against the lab, `-race`)
 - `make cli` → `bin/svst-cli`; `make scenarios` runs `scenarios/` against the lab, reports in `bin/reports/`
 - CI: `.github/workflows/ci.yml` (3-OS build + lab job), `release.yml` (tags `v*`, draft release)
@@ -60,6 +61,7 @@ audio checks. See `PLAN.md` for the design and roadmap.
 - diago answers INFO with 406: our `infoMiddleware` must see it first. Stock FreeSWITCH ignores INFO DTMF; Asterisk turns it into RFC 4733.
 - sipgo's tracer is process-global: only `siplog.Install()` sets it; register each phone with the Router.
 - WebRTC hold (re-INVITE) is broken in diago: Hold returns `ErrHoldWebRTC`.
+- sipgo's `Client.Do` can return (nil, nil) when a transaction ends without a response; diago's register transaction then panics on the nil response. Call it through `noPanic` (`internal/phone/phone.go`).
 - Stop a phone's registration loop before unregistering (diago's RegisterTransaction isn't concurrency-safe).
 - IPv6: sipgo doesn't bracket hosts in `Destination`; always build URI hosts with `uriHost()`.
 - Early media: don't call diago's `DialogClientSession.WaitAnswer` on a running media session (race); wait on the embedded sipgo dialog.

@@ -55,8 +55,6 @@ type pbxSession struct {
 	events []PBXEvent
 	seq    int64
 	queued []PBXEvent
-	err    string
-	stop   chan struct{}
 }
 
 type pbxState struct {
@@ -196,7 +194,7 @@ func (m *Manager) PBXConnect(id string) error {
 		m.emit(EventPBX, PBXUpdate{ID: id, Error: err.Error(), Events: []PBXEvent{}})
 		return err
 	}
-	s := &pbxSession{conn: c, client: cl, stop: make(chan struct{})}
+	s := &pbxSession{conn: c, client: cl}
 	st.mu.Lock()
 	if st.sessions[id] != nil { // connected twice at once: keep the first
 		st.mu.Unlock()

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"sync"
-	"time"
 )
 
 // Source kinds (config.AudioSettings.Source). "" and "tone" are the ID beacon, which
@@ -245,6 +244,3 @@ type Device struct {
 
 // deviceRate is what capture and playback devices run at; miniaudio converts.
 const deviceRate = 48000
-
-// frameTime is how long the codecs' frames are.
-const frameTime = 20 * time.Millisecond
