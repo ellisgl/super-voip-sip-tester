@@ -5,7 +5,8 @@
   "scripts": {
     "build": "bun build ./index.html --outdir dist --minify --entry-naming [name].[ext] --asset-naming [name].[ext] --chunk-naming [name].[ext]",
     "dev": "bun build ./index.html --outdir dist --watch --entry-naming [name].[ext] --asset-naming [name].[ext] --chunk-naming [name].[ext]",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "contrast": "bun scripts/contrast.ts"
   },
   "dependencies": {
     "@wailsio/runtime": "3.1.0",

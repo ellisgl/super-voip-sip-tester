@@ -27,7 +27,84 @@ async function check(name: string, fn: () => Promise<void>) {
     throw e;
   }
 }
-const shot = (name: string) => page.screenshot({ path: `${SHOTS}/${name}.png` });
+// Every screenshot is also an accessibility scan (axe-core, WCAG 2.2 A/AA rules): what
+// it finds goes to a11y.json next to the screenshots and into the summary at the end.
+// A11Y_STRICT=1 makes violations fail the test (PLAN.md 9.1; on from step 9g).
+const shot = async (name: string) => {
+  await page.screenshot({ path: `${SHOTS}/${name}.png` });
+  await a11y(name);
+  await keyboardScan(name);
+};
+
+type AxeNode = { target: string[]; failureSummary?: string };
+type AxeViolation = { id: string; impact: string; help: string; helpUrl: string; nodes: AxeNode[] };
+const a11yFound: { screen: string; violations: AxeViolation[] }[] = [];
+const AXE = await Bun.file(import.meta.resolve("axe-core/axe.min.js").replace("file://", "")).text();
+
+async function a11y(screen: string) {
+  const has = await page.evaluate(() => "axe" in globalThis);
+  if (!has) await page.addScriptTag({ content: AXE });
+  const violations = (await page.evaluate(async () => {
+    const axe = (globalThis as unknown as { axe: { run: (ctx: unknown, opts: unknown) => Promise<{ violations: unknown[] }> } }).axe;
+    const r = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } });
+    return r.violations;
+  })) as AxeViolation[];
+  a11yFound.push({ screen, violations });
+}
+
+// keyboardScan finds what a mouse can use but a keyboard can't (PLAN.md 9.1): elements
+// with a pointer cursor that can't take focus (axe can't see click handlers), and Tab
+// stops without a visible focus indicator. Results go into the same report.
+async function keyboardScan(screen: string) {
+  const unreachable = await page.evaluate(() => {
+    const out: string[] = [];
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>("body *"))) {
+      if (getComputedStyle(el).cursor !== "pointer" || el.closest("button, a[href], input, select, textarea, label, summary")) continue;
+      if (el.tabIndex >= 0) continue;
+      if (getComputedStyle(el.parentElement!).cursor === "pointer") continue; // count the outermost only
+      out.push(`${el.tagName.toLowerCase()}.${[...el.classList].join(".")} "${(el.textContent ?? "").trim().slice(0, 30)}"`);
+    }
+    return out;
+  });
+  const noRing: string[] = [];
+  await page.locator("body").focus();
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press("Tab");
+    const r = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return null;
+      const cs = getComputedStyle(el);
+      const ring = (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== "none";
+      return { ring, what: `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") ?? el.textContent ?? el.getAttribute("placeholder") ?? "").trim().slice(0, 30)}"` };
+    });
+    if (!r) break;
+    if (!r.ring) noRing.push(r.what);
+  }
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const v: AxeViolation[] = [];
+  if (unreachable.length) v.push({ id: "svst-pointer-not-focusable", impact: "serious", help: "Clickable but not reachable by keyboard", helpUrl: "", nodes: unreachable.map((t) => ({ target: [t] })) });
+  if (noRing.length) v.push({ id: "svst-no-focus-indicator", impact: "serious", help: "Tab stop without a visible focus indicator", helpUrl: "", nodes: [...new Set(noRing)].map((t) => ({ target: [t] })) });
+  a11yFound.push({ screen: `${screen} (keyboard)`, violations: v });
+}
+
+// a11yReport writes a11y.json and prints one line per rule: how many elements, on which screens.
+async function a11yReport(): Promise<number> {
+  await Bun.write(`${SHOTS}/a11y.json`, JSON.stringify(a11yFound, null, 2));
+  const rules = new Map<string, { impact: string; help: string; nodes: Set<string>; screens: Set<string> }>();
+  for (const { screen, violations } of a11yFound) {
+    for (const v of violations) {
+      const r = rules.get(v.id) ?? { impact: v.impact, help: v.help, nodes: new Set(), screens: new Set() };
+      v.nodes.forEach((n) => r.nodes.add(n.target.join(" ")));
+      r.screens.add(screen);
+      rules.set(v.id, r);
+    }
+  }
+  console.log(`\naccessibility (axe-core, WCAG 2.2 A/AA): ${rules.size} rules violated over ${a11yFound.length} screens`);
+  for (const [id, r] of [...rules].sort((a, b) => b[1].nodes.size - a[1].nodes.size)) {
+    console.log(`  ${r.impact.padEnd(8)} ${id}: ${r.nodes.size} elements, ${r.screens.size} screens. ${r.help}`);
+  }
+  return rules.size;
+}
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
@@ -405,6 +482,8 @@ try {
     if (real.length) throw new Error(real.join(" | "));
     if (await toast.count()) throw new Error(`toast: ${await toast.first().textContent()}`);
   });
+  const violated = await a11yReport();
+  if (violated && process.env.A11Y_STRICT === "1") throw new Error(`${violated} accessibility rules violated`);
   console.log(`\nUI test passed (${results.length} checks)`);
 } catch {
   console.log(`\nUI test FAILED${consoleErrors.length ? `; browser errors: ${consoleErrors.join(" | ")}` : ""}`);

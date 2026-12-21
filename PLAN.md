@@ -1039,8 +1039,13 @@ change the codec; run a scenario and hear the result; open the PBX console, conn
 preset and run a command; switch theme and text size. Note what Orca reads at each step.
 
 #### 9.6 Steps
-- [ ] **9a Checks first:** axe-core and keyboard checks in the UI test, run as a report
-  only, to list every finding; the non-text contrast script
+- [x] **9a Checks first:** axe-core and keyboard checks in the UI test, run as a report
+  only, to list every finding; the non-text contrast script. Baseline (2026-12-20, 17
+  screens): axe color-contrast 15 elements, target-size 12, select-name 6, label 1,
+  scrollable-region-focusable 1; 24 clickable elements a keyboard can't reach; no Tab
+  stop without a focus ring; contrast script: `--bad` text on `--panel2` 4.35:1,
+  `--line` borders 1.2–1.5:1 (needs 3:1 where a border identifies a control), 11
+  colours outside the theme variables
 - [ ] **9b Semantics and keyboard:** buttons, labels, dialogs, tabs, focus handling
 - [ ] **9c State and announcements:** no color-only state; live regions
 - [ ] **9d Themes and contrast:** theme variables, light theme, focus rings, contrast
