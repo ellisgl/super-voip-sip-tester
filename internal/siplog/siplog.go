@@ -210,6 +210,11 @@ func (r *Router) attributeLocked(laddr string, m Message, raw []byte) []*sink {
 	return match
 }
 
+// maxStreamMessage bounds one message reassembled from a TCP/TLS stream. A peer that
+// declares a longer body, or never ends its headers, would otherwise grow the buffer
+// without limit: the log keeps what it has (cut short) and starts over.
+const maxStreamMessage = 1 << 20
+
 // frame removes complete messages from a stream buffer (keep-alive CRLFs are dropped).
 func frame(buf *bytes.Buffer) [][]byte {
 	var out [][]byte
@@ -219,9 +224,19 @@ func frame(buf *bytes.Buffer) [][]byte {
 		buf.Next(len(b) - len(trimmed))
 		end := bytes.Index(trimmed, []byte("\r\n\r\n"))
 		if end < 0 {
+			if len(trimmed) > maxStreamMessage {
+				out = append(out, append([]byte(nil), trimmed[:maxStreamMessage]...))
+				buf.Reset()
+			}
 			return out
 		}
-		n := end + 4 + contentLength(trimmed[:end+2])
+		cl := contentLength(trimmed[:end+2])
+		if cl > maxStreamMessage {
+			out = append(out, append([]byte(nil), trimmed[:min(len(trimmed), maxStreamMessage)]...))
+			buf.Reset()
+			return out
+		}
+		n := end + 4 + cl
 		if len(trimmed) < n {
 			return out
 		}
@@ -232,8 +247,11 @@ func frame(buf *bytes.Buffer) [][]byte {
 
 func contentLength(head []byte) int {
 	v := header(head, "content-length")
-	n, _ := strconv.Atoi(strings.TrimSpace(v))
-	return max(n, 0)
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil && n == 0 {
+		return 0
+	}
+	return max(n, 0) // out of range: Atoi gives the largest int, which frame refuses
 }
 
 var compact = map[string]string{"i": "call-id", "f": "from", "t": "to", "l": "content-length", "m": "contact"}

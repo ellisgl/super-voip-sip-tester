@@ -938,7 +938,7 @@ No numeric target: profile the usual workloads and fix what stands out.
 
 - [x] **8a Protect `main`:** the ruleset (8.1); check CI on a PR from a branch; CONTRIBUTING.md
 - [x] **8b Tooling:** `make lint` (govulncheck, staticcheck) and the CI step; fix what they find
-- [ ] **8c Fuzz tests:** parsers and `CheckReadOnly`; fix what they find
+- [x] **8c Fuzz tests:** parsers and `CheckReadOnly`; fix what they find
 - [ ] **8d Security review:** the 8.3 list; fixes, and notes for what stays
 - [ ] **8e Comments, Go:** package/file/exported docs, "why" comments; the doc-comment test
 - [ ] **8f Comments, frontend + guide:** TS comments; "Reading this code" in the developer guide

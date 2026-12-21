@@ -39,6 +39,7 @@ audio checks. See `PLAN.md` for the design and roadmap.
 
 ## Commands
 - `make` (cgo: needs `libgtk-4-dev libwebkitgtk-6.0-dev`) or `make PUREGO=1` (no cgo, no Opus): builds `bin/svst`
+- `make fuzz` (FUZZTIME per target): Go fuzz targets over everything that reads peer/PBX/file input; failing inputs in `testdata/fuzz/` are seeds, commit them.
 - `make lint`: govulncheck + staticcheck (pinned, `go run`), also over `lab/provd`; CI runs it.
 - `make test` (Go tests, vet, gofmt, tsc, `bun test`, scenario validation; add `PUREGO=1` without the GTK headers), `make lab-test` (engine + manager + example scenarios against the lab, `-race`)
 - `make cli` → `bin/svst-cli`; `make scenarios` runs `scenarios/` against the lab, reports in `bin/reports/`

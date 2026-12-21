@@ -4,6 +4,7 @@
 package pbxapi
 
 import (
+	"bufio"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -218,4 +219,29 @@ func dialTCP(ctx context.Context, c Config, useTLS bool) (net.Conn, error) {
 	}
 	td := tls.Dialer{NetDialer: &d, Config: tc}
 	return td.DialContext(ctx, "tcp", c.addr())
+}
+
+// Limits on what a PBX may send us in one piece: past them the connection is dropped
+// rather than the memory taken.
+const (
+	maxLine    = 1 << 20  // one header line
+	maxMessage = 16 << 20 // one AMI block, ESL header block or ESL body
+)
+
+var errTooLong = errors.New("message too long")
+
+// readLine reads one line (with its "\n") of at most maxLine bytes.
+func readLine(r *bufio.Reader) (string, error) {
+	var buf []byte
+	for {
+		b, err := r.ReadSlice('\n')
+		if len(buf)+len(b) > maxLine {
+			return "", errTooLong
+		}
+		buf = append(buf, b...)
+		if err == bufio.ErrBufferFull {
+			continue
+		}
+		return string(buf), err
+	}
 }

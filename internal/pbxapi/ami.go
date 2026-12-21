@@ -76,9 +76,12 @@ func readAMIBlock(r *bufio.Reader) (*amiBlock, error) {
 	b := &amiBlock{}
 	var raw strings.Builder
 	for {
-		line, err := r.ReadString('\n')
+		line, err := readLine(r)
 		if err != nil {
 			return nil, err
+		}
+		if raw.Len()+len(line) > maxMessage {
+			return nil, errTooLong
 		}
 		t := strings.TrimRight(line, "\r\n")
 		if t == "" {
@@ -187,17 +190,16 @@ func (a *amiClient) send(ctx context.Context, fields [][2]string) (Response, err
 	a.pmu.Lock()
 	a.pending[id] = p
 	a.pmu.Unlock()
-	var msg strings.Builder
-	for _, f := range fields {
-		if strings.EqualFold(f[0], "ActionID") {
-			continue
-		}
-		fmt.Fprintf(&msg, "%s: %s\r\n", f[0], f[1])
+	msg, err := amiWire(fields, id)
+	if err != nil {
+		a.pmu.Lock()
+		delete(a.pending, id)
+		a.pmu.Unlock()
+		return Response{}, err
 	}
-	fmt.Fprintf(&msg, "ActionID: %s\r\n\r\n", id)
 	a.wmu.Lock()
 	_ = a.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	_, err := a.conn.Write([]byte(msg.String()))
+	_, err = a.conn.Write([]byte(msg))
 	a.wmu.Unlock()
 	if err != nil {
 		return Response{}, err
@@ -258,9 +260,15 @@ func ParseAMI(cmd string) ([][2]string, error) {
 		if amiAction(out) == "" {
 			return nil, fmt.Errorf("no Action: line")
 		}
+		if n := countKey(out, "Action"); n > 1 {
+			return nil, fmt.Errorf("%d Action: lines: one action at a time", n)
+		}
 		return out, nil
 	}
 	words := splitQuoted(cmd)
+	if len(words) == 0 || words[0] == "" {
+		return nil, fmt.Errorf("want an action name, Key: Value lines or a CLI command")
+	}
 	if r := words[0][0]; r >= 'A' && r <= 'Z' && !strings.Contains(words[0], "=") {
 		out := [][2]string{{"Action", words[0]}}
 		for _, w := range words[1:] {
@@ -270,9 +278,39 @@ func ParseAMI(cmd string) ([][2]string, error) {
 			}
 			out = append(out, [2]string{k, v})
 		}
+		if n := countKey(out, "Action"); n > 1 {
+			return nil, fmt.Errorf("%d Action fields: one action at a time", n)
+		}
 		return out, nil
 	}
 	return [][2]string{{"Action", "Command"}, {"Command", cmd}}, nil
+}
+
+// amiWire is the action as sent: "Key: Value" lines and our ActionID. A line break in a
+// key or value would start another header (or another action), so it is refused.
+func amiWire(fields [][2]string, id string) (string, error) {
+	var msg strings.Builder
+	for _, f := range fields {
+		if strings.EqualFold(f[0], "ActionID") {
+			continue
+		}
+		if f[0] == "" || strings.ContainsAny(f[0], ":\r\n") || strings.ContainsAny(f[1], "\r\n") {
+			return "", fmt.Errorf("AMI field %q: no line breaks (and no colon in the name)", f[0])
+		}
+		fmt.Fprintf(&msg, "%s: %s\r\n", f[0], f[1])
+	}
+	fmt.Fprintf(&msg, "ActionID: %s\r\n\r\n", id)
+	return msg.String(), nil
+}
+
+func countKey(f [][2]string, key string) int {
+	n := 0
+	for _, kv := range f {
+		if strings.EqualFold(kv[0], key) {
+			n++
+		}
+	}
+	return n
 }
 
 func amiAction(f [][2]string) string {
