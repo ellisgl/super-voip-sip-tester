@@ -3,6 +3,7 @@
 #   make PUREGO=1   no cgo (experimental Wails purego backend; Opus disabled)
 #   make cli        bin/svst-cli, the headless scenario runner (no GUI libraries needed)
 #   make test       Go + frontend checks;  make lab-test  integration tests against lab/
+#   make fuzz       run every Go fuzz target for FUZZTIME each (default 30s)
 #   make lint       govulncheck (known vulnerabilities) and staticcheck, here and in lab/provd
 #   make scenarios  run scenarios/ against the lab with svst-cli; reports in bin/reports/
 #   make ui-test    click through the real UI (server mode + headless Chromium) against the lab
@@ -28,7 +29,7 @@ else
 GOTAGS := -tags nolibopusfile
 endif
 
-.PHONY: all app cli server frontend bindings run test lint lab-test scenarios ui-test notices icons social-preview docs-shots package-linux package-macos package-windows
+.PHONY: all app cli server frontend bindings run test lint fuzz lab-test scenarios ui-test notices icons social-preview docs-shots package-linux package-macos package-windows
 
 all: app cli
 
@@ -64,6 +65,18 @@ docs-shots: ui-test
 
 run: app
 	./$(OUT) $(ARGS)
+
+# Go fuzzing runs one target at a time: find them all and give each FUZZTIME. A failing
+# input is saved in the package's testdata/fuzz/ and becomes a seed: commit it with the fix.
+FUZZTIME ?= 30s
+fuzz:
+	@set -e; for pkg in $$(go list $(GOTAGS) ./...); do \
+	  dir=$$(go list -f '{{.Dir}}' $(GOTAGS) $$pkg); \
+	  for t in $$(grep -ho '^func Fuzz[A-Za-z0-9_]*' $$dir/*_test.go 2>/dev/null | cut -c6-); do \
+	    echo "== $$pkg $$t"; \
+	    $(GOENV) go test $(GOTAGS) $$pkg -run '^$$' -fuzz "^$$t\$$" -fuzztime $(FUZZTIME); \
+	  done; \
+	done
 
 # cmd/svst embeds frontend/dist: build the frontend first (make frontend).
 lint:
