@@ -128,6 +128,10 @@ make PUREGO=1 # no cgo: no Opus and no audio devices
 What the app does with passwords, certificates and untrusted input, and how to report a
 vulnerability: [SECURITY.md](SECURITY.md).
 
+## Alternatives
+
+- [LosaTerm · Voip Terminal](https://github.com/Losavoip/losatermvoip)
+
 ## License
 
 BSD-3-Clause © EllisGL. Third-party licenses are in
