@@ -123,3 +123,20 @@ func TestExports(t *testing.T) {
 		t.Fatalf("checksum errors:\n%s", s)
 	}
 }
+
+// A declared body past the limit (or out of int range) is logged cut short, not waited for.
+func TestFrameHugeLength(t *testing.T) {
+	r := NewRouter()
+	a := NewLog(10)
+	r.Register("a", "1001", "TCP", a)
+	for _, cl := range []string{"99999999999999999999", "2000000"} {
+		m := "SIP/2.0 200 OK\r\nFrom: <sip:1001@lab>;tag=a\r\nTo: <sip:1002@lab>\r\nCall-ID: c\r\nCSeq: 1 INVITE\r\nContent-Length: " + cl + "\r\n\r\nabc"
+		r.SIPTraceRead("TCP", "127.0.0.1:40000", "127.0.0.1:5061", []byte(m))
+	}
+	if got := a.Since(0, ""); len(got) != 2 || got[0].Status != 200 {
+		t.Fatalf("got %+v", got)
+	}
+	if len(r.streams) != 0 {
+		t.Errorf("%d stream buffers kept", len(r.streams))
+	}
+}
