@@ -3,6 +3,7 @@
 #   make PUREGO=1   no cgo (experimental Wails purego backend; Opus disabled)
 #   make cli        bin/svst-cli, the headless scenario runner (no GUI libraries needed)
 #   make test       Go + frontend checks;  make lab-test  integration tests against lab/
+#   make lint       govulncheck (known vulnerabilities) and staticcheck, here and in lab/provd
 #   make scenarios  run scenarios/ against the lab with svst-cli; reports in bin/reports/
 #   make ui-test    click through the real UI (server mode + headless Chromium) against the lab
 WAILS3 ?= $(shell command -v wails3 2>/dev/null || echo $(HOME)/go/bin/wails3)
@@ -15,6 +16,10 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 PKG_VERSION ?= $(shell echo "$(VERSION)" | sed -E 's/^v([0-9])/\1/; /^[0-9]/!s/^/0.0.0~/; s/-/~/; s/[^A-Za-z0-9.~+]/./g')
 LDFLAGS := -X main.version=$(VERSION)
 
+# Analysis tools, pinned; `go run` fetches them into the module cache (not go.mod).
+GOVULNCHECK ?= golang.org/x/vuln/cmd/govulncheck@v1.11.0
+STATICCHECK ?= honnef.co/go/tools/cmd/staticcheck@v0.8.2
+
 # nolibopusfile: we only use the Opus codec, not Ogg files (one less library to ship).
 ifdef PUREGO
 GOENV  := CGO_ENABLED=0
@@ -23,7 +28,7 @@ else
 GOTAGS := -tags nolibopusfile
 endif
 
-.PHONY: all app cli server frontend bindings run test lab-test scenarios ui-test notices icons social-preview docs-shots package-linux package-macos package-windows
+.PHONY: all app cli server frontend bindings run test lint lab-test scenarios ui-test notices icons social-preview docs-shots package-linux package-macos package-windows
 
 all: app cli
 
@@ -59,6 +64,12 @@ docs-shots: ui-test
 
 run: app
 	./$(OUT) $(ARGS)
+
+# cmd/svst embeds frontend/dist: build the frontend first (make frontend).
+lint:
+	$(GOENV) go run $(GOVULNCHECK) $(GOTAGS) ./...
+	$(GOENV) go run $(STATICCHECK) $(GOTAGS) ./...
+	cd lab/provd && go run $(GOVULNCHECK) ./... && go run $(STATICCHECK) ./...
 
 test: frontend/node_modules
 	go vet ./internal/... ./cmd/svst-probe ./cmd/svst-cli ./scenarios && go test ./internal/... ./cmd/svst-probe ./cmd/svst-cli

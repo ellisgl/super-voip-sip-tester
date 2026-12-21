@@ -332,6 +332,7 @@ Add the profile to `internal/config/presets.go`, then update the count in
 | Scenarios | `scenarios/*.yaml` | `make scenarios` → `bin/reports/` |
 | UI | `frontend/e2e/ui-test.ts` | `make ui-test`: the app in Wails server mode, headless Chromium in the lab's Playwright image |
 | Frontend logic | `frontend/src/*.test.ts` | `bun test` (part of `make test`) |
+| Static analysis | govulncheck, staticcheck (pinned in the Makefile), `go vet`, `tsc` (strict, no unused locals/parameters) | `make lint` (CI, Linux), `make test` |
 | Provisioning | `internal/provision` golden files; `TestLabProvisioning`; `make -C lab dhcptest` | `make test`, `make lab-test`, the lab |
 
 Some practical points:
