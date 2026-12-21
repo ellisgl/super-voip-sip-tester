@@ -384,7 +384,7 @@ Add the profile to `internal/config/presets.go`, then update the count in
 | Unit | `*_test.go` next to the code | `make test`, no network and no sound card |
 | Integration | `TestLab…` in `internal/phone`, `internal/app` | `make lab-test` (`SVST_LAB=1`, `-race`, `-p 1`) |
 | Scenarios | `scenarios/*.yaml` | `make scenarios` → `bin/reports/` |
-| UI | `frontend/e2e/ui-test.ts` | `make ui-test`: the app in Wails server mode, headless Chromium in the lab's Playwright image |
+| UI | `frontend/e2e/ui-test.ts` | `make ui-test`: the app in Wails server mode, headless Chromium in the lab's Playwright image; axe-core (WCAG 2.2 AA) and keyboard checks on every screenshot |
 | Frontend logic | `frontend/src/*.test.ts` | `bun test` (part of `make test`) |
 | Fuzz | `fuzz_test.go` in pbxapi, provision, phone, siplog, codec, scenario | seeds in `make test`; `make fuzz` explores (`FUZZTIME`, default 30s per target) |
 | Static analysis | govulncheck, staticcheck (pinned in the Makefile), `go vet`, `tsc` (strict, no unused locals/parameters) | `make lint` (CI, Linux), `make test` |
@@ -400,6 +400,28 @@ Some practical points:
 - `make PUREGO=1 test` checks the build without cgo, which is also what compiles the stub
   files such as `internal/audio/device_stub.go`. Your editor's language server builds
   with cgo, so it reports those files as excluded; that is expected.
+
+## Accessibility rules for new UI
+
+The UI test fails on any axe-core violation of the WCAG 2.2 A/AA rules, in both themes,
+and on clickable elements a keyboard can't reach (`keyboardScan`). `make test` fails when
+a theme colour pair is below its contrast ratio (`frontend/scripts/contrast.ts`). For new
+UI:
+
+- **Real controls.** Something you click is a `<button>` (a `button.plain` looks like
+  text) or a link to a real place. No `onClick` on a `div` or `span`.
+- **A name for every control.** A `<label>` around the field, or `aria-label` when there
+  is no visible label; icon buttons get `aria-label` as well as `title`. The visible text
+  must be part of the name (2.5.3).
+- **No state by colour alone.** Add a word (visible or `.sr-only`) or a shape; put the
+  state in the accessible name ("L1 in call").
+- **Panels and dialogs** use `Drawer` and `Modal` from `ui.tsx` (focus trap, Escape, focus
+  given back). Tabs use `Tabs` (`role="tab"`, arrow keys).
+- **Colours** only as theme variables in `style.css`, in both themes; sizes in `rem`.
+- **Something that changes outside the focus** and matters: `ui.announce(text)` (or
+  `urgent`), or add a case to `phoneNews` in `announce.ts` (unit tested).
+- **A new screen** gets a `shot()` in `frontend/e2e/ui-test.ts`, which also scans it.
+  `A11Y_STRICT=0 make ui-test` reports without failing while you work.
 
 ## Debugging
 
