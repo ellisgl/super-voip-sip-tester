@@ -64,7 +64,7 @@ button {
   background: var(--panel2); border: 1px solid var(--control-line); border-radius: 6px; padding: 0.4286rem 0.8571rem; cursor: pointer;
 }
 button:hover:not(:disabled) { border-color: var(--accent); }
-button:disabled { opacity: 0.4; cursor: default; }
+button:disabled, button[aria-disabled="true"] { opacity: 0.4; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 button.danger { color: var(--bad); }
 button.icon { padding: 2px 0.5714rem; background: transparent; border-color: transparent; font-size: 1.1429rem; }

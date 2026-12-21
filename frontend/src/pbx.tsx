@@ -149,11 +149,11 @@ export function PBXPanel(props: { cfg: ConfigView; phones: PhoneState[]; close: 
               <div class="log-tools">
                 <strong>{KIND_NAME[view.conn.kind]}</strong>
                 <span class="muted">{view.conn.host}:{view.conn.port || DEFAULT_PORT[view.conn.kind]}{view.conn.user && ` · ${view.conn.user}`}{view.conn.app && ` · app ${view.conn.app}`}</span>
-                {connected ? (
-                  <button onClick={disconnect}>Disconnect</button>
-                ) : (
-                  <button class="primary" disabled={busy} onClick={connect}>{busy ? "Connecting…" : "Connect"}</button>
-                )}
+                {/* One button whose label changes, so the keyboard focus stays on it; busy is
+                    aria-disabled (a disabled button would drop the focus). */}
+                <button class={connected ? "" : "primary"} aria-disabled={busy} onClick={() => { if (!busy) (connected ? disconnect : connect)(); }}>
+                  {connected ? "Disconnect" : busy ? "Connecting…" : "Connect"}
+                </button>
                 <label class="check" title="Off: only commands that read (show, list, GET…) are sent">
                   <input type="checkbox" checked={view.conn.allowChanges} onChange={(e) => setAllow((e.target as HTMLInputElement).checked)} />
                   Allow changes

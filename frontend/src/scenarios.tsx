@@ -189,14 +189,18 @@ export function ScenarioPanel(props: { close: () => void }) {
               ))}
             </div>
             <div class="buttons">
-              {state.running ? (
-                <button class="stop" onClick={() => Svc.StopScenarios()}>■ Stop</button>
-              ) : (
-                <>
-                  <button class="primary" data-shortcut={selected.length ? undefined : "run"} disabled={check.errors.length > 0 || !names.length} onClick={() => start([])}>▶ Run all ({names.length})</button>
-                  <button data-shortcut={selected.length ? "run" : undefined} disabled={check.errors.length > 0 || !selected.length} onClick={() => start(selected)}>Run selected ({selected.length})</button>
-                </>
-              )}
+              {/* Run all turns into Stop (the same button keeps the keyboard focus); Run
+                  selected is aria-disabled during a run, not disabled, for the same reason. */}
+              <button class={state.running ? "stop" : "primary"} data-shortcut={!state.running && !selected.length ? "run" : undefined}
+                disabled={!state.running && (check.errors.length > 0 || !names.length)}
+                onClick={() => (state.running ? Svc.StopScenarios() : start([]))}>
+                {state.running ? "■ Stop" : `▶ Run all (${names.length})`}
+              </button>
+              <button data-shortcut={!state.running && selected.length ? "run" : undefined} aria-disabled={state.running}
+                disabled={!state.running && (check.errors.length > 0 || !selected.length)}
+                onClick={() => { if (!state.running) start(selected); }}>
+                Run selected ({selected.length})
+              </button>
             </div>
             {inline && <p class="hint">Inline phones are added to this workspace while their scenario runs, then removed.</p>}
             <p class="hint">Named phones are this workspace's: their calls are hung up when a scenario ends.</p>
