@@ -72,6 +72,7 @@ type EmulatedHost interface {
 // Status of a scenario or step.
 type Status string
 
+// The run and step statuses.
 const (
 	Pass    Status = "pass"
 	Fail    Status = "fail"  // an expectation or action failed
@@ -81,6 +82,7 @@ const (
 	Pending Status = "pending"
 )
 
+// StepResult is one step's outcome.
 type StepResult struct {
 	Line    int    `json:"line"`
 	Text    string `json:"text"`
@@ -91,6 +93,7 @@ type StepResult struct {
 	Error   string `json:"error,omitempty"`
 }
 
+// PhoneInfo is a phone as the run used it (for the report).
 type PhoneInfo struct {
 	Alias    string `json:"alias"`
 	ID       string `json:"id"`
@@ -99,6 +102,7 @@ type PhoneInfo struct {
 	Conn     string `json:"connection"`
 }
 
+// Result is one scenario's run: its status, steps, log, phones and SIP messages.
 type Result struct {
 	Name     string           `json:"name"`
 	File     string           `json:"file,omitempty"`
@@ -160,7 +164,7 @@ type runner struct {
 	ids   map[string]string // alias -> phone ID
 	cur   map[string]int    // alias -> current line (0-based)
 	start time.Time
-	mu    sync.Mutex
+	mu    sync.Mutex // guards res (OnUpdate copies it while steps run)
 	res   *Result
 	pbx   map[string]bool // PBX connections this scenario opened (closed at the end)
 }

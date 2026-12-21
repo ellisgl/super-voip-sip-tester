@@ -22,9 +22,9 @@ import (
 // provisioning options per vendor class (option 60). It offers addresses but commits
 // nothing: the lab clients never send REQUEST, and a REQUEST is counted as a violation.
 type dhcpd struct {
-	ip     net.IP // this server, also the provisioning host
-	pbx    string // the files' folder for URL options (ast)
-	mu     sync.Mutex
+	ip     net.IP     // this server, also the provisioning host
+	pbx    string     // the files' folder for URL options (ast)
+	mu     sync.Mutex // guards counts and log
 	counts map[string]int
 	log    []string
 }

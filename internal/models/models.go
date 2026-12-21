@@ -67,6 +67,8 @@ type CheckSync struct {
 	RebootParam bool     `json:"rebootParam"` // honours ";reboot=true|false" in the Event header
 }
 
+// Model is an emulated desk phone: its keys, provisioning files and formats, DHCP
+// behaviour and the SIP details it imitates (User-Agent, check-sync events).
 type Model struct {
 	ID        string `json:"id"`
 	Vendor    string `json:"vendor"`

@@ -44,7 +44,7 @@ type ctl struct {
 type server struct {
 	files map[string][]byte
 	devs  []Rendered
-	mu    sync.Mutex
+	mu    sync.Mutex // guards log, seq and ctl (handlers run concurrently)
 	log   []entry
 	seq   int
 	ctl   ctl
@@ -255,7 +255,7 @@ func (s *server) serveFTP(host string, port int) error {
 		return err
 	}
 	var next int
-	var pmu sync.Mutex
+	var pmu sync.Mutex // guards next: FTP sessions pick passive ports concurrently
 	pasv := func() (net.Listener, error) {
 		pmu.Lock()
 		defer pmu.Unlock()

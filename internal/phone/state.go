@@ -3,8 +3,10 @@
 // All state changes are published as State snapshots through the notify callback.
 package phone
 
+// RegStatus is where a phone's registration stands.
 type RegStatus string
 
+// The registration states.
 const (
 	RegOffline     RegStatus = "offline"
 	RegRegistering RegStatus = "registering"
@@ -12,8 +14,10 @@ const (
 	RegFailed      RegStatus = "failed"
 )
 
+// LineStatus is what a line is doing.
 type LineStatus string
 
+// The line states.
 const (
 	LineIdle      LineStatus = "idle"
 	LineDialing   LineStatus = "dialing"   // INVITE sent, no ringing yet
@@ -100,6 +104,7 @@ type SessionTimer struct {
 	Error     string `json:"error,omitempty"`
 }
 
+// Line is one line's state: its call, media, audio check and timing.
 type Line struct {
 	Index      int           `json:"index"`
 	Status     LineStatus    `json:"status"`
@@ -121,6 +126,7 @@ type Line struct {
 	Intercom   bool          `json:"intercom,omitempty"`   // answered automatically as an intercom/paging call
 }
 
+// State is everything the UI and scenarios see of a phone (the phone:state event).
 type State struct {
 	ID         string     `json:"id"`
 	Name       string     `json:"name"`
@@ -212,6 +218,7 @@ type Provision struct {
 	Log      []string        `json:"log,omitempty"`   // discovery and fetch steps
 }
 
+// ProvisionFile is one file of the last provisioning run.
 type ProvisionFile struct {
 	Name   string `json:"name"`
 	URL    string `json:"url"`
@@ -220,6 +227,7 @@ type ProvisionFile struct {
 	Error  string `json:"error,omitempty"`
 }
 
+// ProvisionNote is a warning or error from the last provisioning run.
 type ProvisionNote struct {
 	Level   string `json:"level"` // info | warning | error
 	File    string `json:"file,omitempty"`

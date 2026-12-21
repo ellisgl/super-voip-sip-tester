@@ -24,6 +24,7 @@ const EventPBX = "pbx"
 // pbxKeep is how many events each connection keeps for the console.
 const pbxKeep = 3000
 
+// PBXConnView is a PBX console connection as the UI lists it.
 type PBXConnView struct {
 	Conn        config.PBXConn `json:"conn"`
 	HasPassword bool           `json:"hasPassword"`
@@ -32,6 +33,8 @@ type PBXConnView struct {
 	Warning     string         `json:"warning,omitempty"` // security: no TLS, certificate not checked
 }
 
+// PBXEvent is one event from a PBX connection, with the phones it concerns (by Call-ID
+// or channel name).
 type PBXEvent struct {
 	Seq    int64             `json:"seq"`
 	Time   int64             `json:"time"` // unix microseconds
@@ -41,6 +44,8 @@ type PBXEvent struct {
 	Phones []string          `json:"phones"` // slot IDs of our phones this event is about
 }
 
+// PBXUpdate is the "pbx" event: a connection's state and its new events (batched every
+// 200 ms).
 type PBXUpdate struct {
 	ID        string     `json:"id"`
 	Connected bool       `json:"connected"`
@@ -52,14 +57,14 @@ type PBXUpdate struct {
 type pbxSession struct {
 	conn   config.PBXConn
 	client pbxapi.Client
-	mu     sync.Mutex
+	mu     sync.Mutex // guards events, seq and queued (reader goroutine vs. UI calls)
 	events []PBXEvent
 	seq    int64
 	queued []PBXEvent
 }
 
 type pbxState struct {
-	mu       sync.Mutex
+	mu       sync.Mutex // guards the maps below
 	sessions map[string]*pbxSession
 	errors   map[string]string // last connect error of connections that aren't connected
 	allow    map[string]bool   // lab presets whose console switch allows changes
@@ -152,6 +157,7 @@ func (m *Manager) SavePBX(c config.PBXConn, password *string) (config.PBXConn, e
 	return c, err
 }
 
+// DeletePBX removes a saved PBX connection and its password, disconnecting it first.
 func (m *Manager) DeletePBX(id string) error {
 	m.PBXDisconnect(id)
 	err := m.store.DeletePBX(id)

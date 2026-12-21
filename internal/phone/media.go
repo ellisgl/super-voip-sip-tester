@@ -160,7 +160,7 @@ type audioCheck struct {
 	m       *callMedia
 	start   time.Time
 	tx, rx  atomic.Int64
-	mu      sync.Mutex
+	mu      sync.Mutex // guards det and the fields below (receive loop vs. snapshot)
 	det     *tone.BeaconDetector
 	rxLevel float64 // RMS dBFS of the last decoded frame
 	own     int     // our phone index

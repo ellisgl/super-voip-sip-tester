@@ -42,12 +42,15 @@ func (h ScenarioHost) PBXOpen(conn string) (bool, error) {
 	return true, nil
 }
 
+// PBXClose closes a connection the scenario opened.
 func (h ScenarioHost) PBXClose(conn string) { h.PBXDisconnect(conn) }
 
+// PBXRun sends one console command on a connection.
 func (h ScenarioHost) PBXRun(conn, cmd string) (pbxapi.Response, error) {
 	return h.PBXCommand(conn, cmd)
 }
 
+// PBXEventsSince returns a connection's events after sequence number since.
 func (h ScenarioHost) PBXEventsSince(conn string, since int64) []scenario.PBXEvent {
 	var out []scenario.PBXEvent
 	for _, e := range h.PBXEvents(conn, 0) {
@@ -58,6 +61,9 @@ func (h ScenarioHost) PBXEventsSince(conn string, since int64) []scenario.PBXEve
 	return out
 }
 
+// Setup gives the scenario its phones: existing slots by name or ID, or inline phones
+// added for the run. It returns their slot IDs and a cleanup that removes the inline
+// phones and restores the workspace (Exclusive: only the scenario's phones run).
 func (h ScenarioHost) Setup(refs []scenario.PhoneRef) ([]string, func(), error) {
 	m := h.Manager
 	orig := m.store.Workspace().Phones

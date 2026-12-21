@@ -1,3 +1,6 @@
+// The PBX console (Phase 7): connections (AMI, ARI, event socket), a command line, the
+// live event list (from the batched "pbx" event) and ARI's channel/bridge views.
+// `kept` holds what should survive closing and reopening the panel.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   Svc, errText, normPBXEvent, onPBX,
@@ -46,11 +49,14 @@ const kept = {
   filter: "",
 };
 
+// hms formats a microsecond Unix time as HH:MM:SS.mmm.
 function hms(us: number): string {
   const d = new Date(us / 1000);
   return d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0");
 }
 
+// addEvents appends a connection's new events to `kept` (by sequence number, so a
+// batch seen twice isn't added twice), keeping the last MAX_EVENTS.
 function addEvents(id: string, add: PBXEvent[]) {
   const have = kept.events.get(id) ?? [];
   const last = have.length ? have[have.length - 1].seq : 0;
@@ -58,6 +64,9 @@ function addEvents(id: string, add: PBXEvent[]) {
   if (fresh.length) kept.events.set(id, [...have, ...fresh].slice(-MAX_EVENTS));
 }
 
+// PBXPanel lists the connections and shows the selected one's console, events or ARI
+// views. live holds each connection's state from "pbx" events; tick re-renders when
+// events arrive.
 export function PBXPanel(props: { cfg: ConfigView; phones: PhoneState[]; close: () => void; onPhone: (id: string) => void }) {
   const run = useAction();
   const ui = useUI();
@@ -185,6 +194,8 @@ export function PBXPanel(props: { cfg: ConfigView; phones: PhoneState[]; close: 
   );
 }
 
+// CommandView is the command line: history (arrow keys), the answers so far, and the
+// read-only refusals.
 function CommandView(props: { view: PBXConnView; connected: boolean }) {
   const { view } = props;
   const id = view.conn.id;
@@ -266,6 +277,7 @@ function CommandView(props: { view: PBXConnView; connected: boolean }) {
   );
 }
 
+// AnswerBody shows one answer: its text, or its fields as a table.
 function AnswerBody(props: { r: PBXResponse }) {
   const { r } = props;
   const fields = Object.entries(r.fields ?? {}).filter(([k]) => k !== "ActionID" && k !== "Response");
@@ -284,6 +296,9 @@ function AnswerBody(props: { r: PBXResponse }) {
   );
 }
 
+// EventsView is the live event list: a filter, "only my phones", pause (a frozen copy
+// while new events keep arriving), and the expanded event. It follows the end unless
+// you scrolled up.
 function EventsView(props: { id: string; events: PBXEvent[]; dropped: number; phones: PhoneState[]; onPhone: (id: string) => void; clear: () => void }) {
   const run = useAction();
   const ui = useUI();
@@ -355,6 +370,8 @@ function summary(e: PBXEvent): string {
   return out.join("  ");
 }
 
+// ARIViewsView shows ARI's channels, bridges and endpoints, refreshed every few
+// seconds while auto is on.
 function ARIViewsView(props: { view: PBXConnView; connected: boolean }) {
   const run = useAction();
   const ui = useUI();
@@ -435,6 +452,8 @@ function ARIViewsView(props: { view: PBXConnView; connected: boolean }) {
   );
 }
 
+// ConnForm adds or edits a PBX connection (a copy of a lab preset starts from it). The
+// password is only sent when setPassword is on.
 function ConnForm(props: { conn: PBXConn; copy: boolean; hasPassword: boolean; close: () => void; saved: (id: string) => void }) {
   const run = useAction();
   const [c, setC] = useState<PBXConn>({ ...props.conn, name: props.copy ? `${props.conn.name} (copy)` : props.conn.name });

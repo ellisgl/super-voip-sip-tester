@@ -1,4 +1,8 @@
+// A phone card: registration, lines and calls, dialing and DTMF, audio-check verdicts
+// (who hears whom), and the per-call diagnostics. State comes in as props from main.tsx;
+// actions call the Go side through Svc.
 import { sourceLabel } from "./audio";
+import { memo } from "preact/compat";
 import { useState } from "preact/hooks";
 import { DTMF_MODES, Svc, type Audio, type ConfigView, type Line, type PhoneState, type Route } from "./api";
 import { useAction, useUI } from "./ui";
@@ -7,6 +11,7 @@ import { KeyPanel } from "./emu";
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
 const DTMF_TEST = "1234567890*#";
 
+// clock formats the time since a moment as m:ss (minutes keep counting past 59).
 function clock(since: number | undefined, now: number): string {
   if (!since) return "";
   const s = Math.max(0, Math.floor((now - since) / 1000));
@@ -14,6 +19,7 @@ function clock(since: number | undefined, now: number): string {
   return `${m}:${String(s % 60).padStart(2, "0")}`;
 }
 
+// regBadge is the registration badge's class and text.
 function regBadge(p: PhoneState): { cls: string; text: string } {
   switch (p.reg) {
     case "registered":
@@ -27,6 +33,8 @@ function regBadge(p: PhoneState): { cls: string; text: string } {
   }
 }
 
+// lineName names the phone whose ID tone was heard (tones repeat every 14 phones),
+// with its line when known: "Phone 2 L1", or "tone #N" for no phone of ours.
 function lineName(phones: PhoneState[], index: number, line: number): string {
   const who = phones.find((p) => p.index % 14 === index % 14);
   const name = who ? who.name : `tone #${index + 1}`;
@@ -74,6 +82,7 @@ export function prettyRemote(r: string | undefined): string {
   return name && name !== user ? `${name} (${user})` : user;
 }
 
+// lineText is a line's status line: state, remote party, timer.
 function lineText(l: Line, now: number): string {
   const remote = prettyRemote(l.remote);
   switch (l.status) {
@@ -103,15 +112,54 @@ export function routeText(r: Route | null | undefined): string {
 
 const mosClass = (m: number) => (m >= 4 ? "ok" : m >= 3.6 ? "warn" : "bad");
 
-export function PhoneCard(props: {
+// cardRenders counts PhoneCard renders, for the UI test's render-rate measurement
+// (window.svstCardRenders).
+export const cardRenders = { n: 0 };
+(globalThis as unknown as { svstCardRenders: typeof cardRenders }).svstCardRenders = cardRenders;
+
+// PhoneCard is one phone. It keeps the selected line, the dial field, whether the
+// diagnostics are open and the DTMF mode for the keypad.
+type CardProps = {
   state: PhoneState;
   phones: PhoneState[];
   cfg: ConfigView;
   now: number;
   onGear: () => void;
   onLog: (callId: string) => void;
-}) {
+};
+
+// PhoneCard re-renders only when something it shows changed (PLAN.md 8.4): before, every
+// phone's update and every clock tick re-rendered all the cards (N² renders for N
+// phones in calls).
+export const PhoneCard = memo(PhoneCardView, sameCard);
+
+// sameCard compares what a card shows: its own state and the config; the other phones'
+// names, numbers and tones (verdicts, quick dial); the DTMF digits received by the lines
+// its calls are connected to (diagnostics); and the clock only while one of its lines shows a timer. onGear and
+// onLog are new functions on each render but always do the same for this phone.
+export function sameCard(a: CardProps, b: CardProps): boolean {
+  if (a.state !== b.state || a.cfg !== b.cfg || roster(a.phones) !== roster(b.phones)) return false;
+  for (const l of b.state.lines) {
+    if (!l.peer) continue;
+    // Diagnostics shows the DTMF digits the peer's line received, nothing else of it.
+    const digits = (ps: PhoneState[]) => {
+      const d = ps.find((p) => p.id === l.peer!.id)?.lines[l.peer!.line]?.dtmf;
+      return d ? `${d.rfc4733}|${d.inband}|${d.info}` : "";
+    };
+    if (digits(a.phones) !== digits(b.phones)) return false;
+  }
+  const timing = b.state.lines.some((l) => l.since && (l.status === "connected" || l.status === "held"));
+  return !timing || Math.floor(a.now / 1000) === Math.floor(b.now / 1000);
+}
+
+// roster is the part of the other phones a card shows, as a string to compare.
+function roster(phones: PhoneState[]): string {
+  return phones.map((p) => `${p.id}|${p.name}|${p.index}|${p.identity}`).join("\n");
+}
+
+function PhoneCardView(props: CardProps) {
   const { state: p, phones, cfg, now } = props;
+  cardRenders.n++;
   const [sel, setSel] = useState(0);
   const [dial, setDial] = useState("");
   const [diag, setDiag] = useState(false);
@@ -313,6 +361,7 @@ export function PhoneCard(props: {
 const ms = (v: number | undefined) => (v ? `${v} ms` : "–");
 const pct = (v: number) => `${v.toFixed(1)}%`;
 
+// Diagnostics is a call's detail view: codec (and switching it), quality, timing, RTCP.
 function Diagnostics(props: {
   line: Line;
   phones: PhoneState[];

@@ -25,10 +25,12 @@ export const KEY_KINDS = [
 // Kinds that need a value (a number or a line).
 const NEEDS_VALUE = new Set(["line", "blf", "presence", "speeddial", "park", "intercom"]);
 
+// The emulated phone catalog from the config (null entries dropped).
 export function modelList(cfg: ConfigView): Model[] {
   return ((cfg as unknown as { models?: (Model | null)[] | null }).models ?? []).filter((m): m is Model => !!m);
 }
 
+// Tooltip text for a key: its function, target and lamp state.
 export function keyTitle(k: KeyState): string {
   const kind = KEY_KINDS.find(([v]) => v === k.kind)?.[1] ?? k.kind;
   return [`${kind}${k.value ? ` ${k.value}` : ""}`, k.lamp && `lamp: ${k.lamp}`, k.detail].filter(Boolean).join("\n");
@@ -41,6 +43,8 @@ export function lampClass(k: KeyState | undefined): string {
 
 // ---- key panel on the phone card ----
 
+// The emulated phone's keys on its card, with lamps; keeps the expansion module and
+// page shown. Pressing a line key selects that line (onLine).
 export function KeyPanel(props: { state: PhoneState; onLine: (line: number) => void }) {
   const emu = props.state.emulation!;
   const run = useAction();
@@ -128,6 +132,8 @@ export function KeyPanel(props: { state: PhoneState; onLine: (line: number) => v
 
 // ---- Model section of the gear panel ----
 
+// The gear panel's Model section: which desk phone to emulate, its MAC, setup
+// (manual or provisioned) and, for manual setup, its key assignments.
 export function ModelFields(props: { cfg: ConfigView; slot: PhoneSlot; setSlot: (s: PhoneSlot) => void; state: PhoneState; saved: PhoneSlot }) {
   const { slot, setSlot } = props;
   const list = modelList(props.cfg);
@@ -243,6 +249,8 @@ const DISCOVERY = [
   ["lab", "Lab DHCP (isolated Docker network only)"],
 ] as const;
 
+// The provisioning settings of an emulated phone (server discovery, URL, credentials,
+// overrides) and the last run's result and files.
 export function ProvisioningFields(props: { slot: PhoneSlot; setSlot: (s: PhoneSlot) => void; model: Model; cfg: ConfigView; state: PhoneState; dirty: boolean }) {
   const { slot, setSlot, model } = props;
   const run = useAction();
@@ -400,6 +408,7 @@ function ProvisionResult(props: { state: PhoneState; dirty: boolean; fetch: () =
   );
 }
 
+// A fetched provisioning file, read-only, in a dialog.
 function FileView(props: { name: string; text: string; close: () => void }) {
   return (
     <div class="modal-back" onClick={props.close}>

@@ -1,3 +1,5 @@
+// The SIP log viewer: one phone's messages as a list or a ladder diagram, optionally
+// with the other leg of the call (the far phone's log). It polls Svc.SIPLog once a second.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Svc, type LogSel, type PhoneState, type SIPMessage } from "./api";
 import { useAction, useUI } from "./ui";
@@ -7,6 +9,8 @@ import { useAction, useUI } from "./ui";
 type Leg = { phoneId: string; callId: string };
 const otherLeg = new Map<string, Leg>(); // "phoneId|callId" -> the other leg
 
+// trackLegs remembers, for every call between two of our phones, the other leg (main.tsx
+// calls it on every state change).
 export function trackLegs(phones: PhoneState[]) {
   for (const p of phones) {
     for (const l of p.lines) {
@@ -22,11 +26,14 @@ export function trackLegs(phones: PhoneState[]) {
 type Row = SIPMessage & { phoneId: string };
 const MAX = 5000;
 
+// hms formats a microsecond Unix time as HH:MM:SS.mmm.
 function hms(us: number): string {
   const d = new Date(us / 1000);
   return d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0");
 }
 
+// SIPLogView shows a phone's SIP messages (all, or one call's) with the other leg's when
+// known. seq is the last message fetched: each poll asks only for newer ones.
 export function SIPLogView(props: { phone: PhoneState; phones: PhoneState[]; callId: string; close: () => void }) {
   const { phone, phones } = props;
   const [msgs, setMsgs] = useState<SIPMessage[]>([]);

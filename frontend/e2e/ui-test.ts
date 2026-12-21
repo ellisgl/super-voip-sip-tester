@@ -52,11 +52,20 @@ async function runAndWait(panel: ReturnType<Page["locator"]>, button: string | R
   await panel.locator(".scen-results strong", { hasText: "Last run" }).waitFor({ timeout: 90_000 });
 }
 
+// Card renders per second over 5 s (PLAN.md 8.4: an update should re-render one card).
+async function renderRate(): Promise<string> {
+  const n = () => page.evaluate(() => (globalThis as unknown as { svstCardRenders: { n: number } }).svstCardRenders.n);
+  const a = await n();
+  await page.waitForTimeout(5000);
+  return (((await n()) - a) / 5).toFixed(1);
+}
+
 try {
   await check("app loads; both phones register", async () => {
     await page.goto(URL);
     await card("Phone 1").locator(".badge.ok").waitFor({ timeout: T });
     await card("Phone 2").locator(".badge.ok").waitFor({ timeout: T });
+    console.log(`  card renders: ${await renderRate()} /s with both phones idle`);
     await shot("01-main");
   });
 
@@ -67,6 +76,7 @@ try {
     await card("Phone 2").locator(".lcd-audio.ok", { hasText: "Rx: hearing Phone 1" }).waitFor({ timeout: T });
     await card("Phone 2").locator(".lcd-audio.ok", { hasText: "Tx: heard by Phone 1" }).waitFor({ timeout: T });
     await shot("01b-call");
+    console.log(`  card renders: ${await renderRate()} /s with both phones in a call`);
   });
 
   await check("diagnostics panel: re-INVITE to PCMU from the codec picker", async () => {

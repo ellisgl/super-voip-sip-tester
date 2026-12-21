@@ -54,7 +54,7 @@ type ScenarioRun struct {
 }
 
 type scenarioRunner struct {
-	mu     sync.Mutex
+	mu     sync.Mutex // guards run, cancel and last (the run's goroutine vs. UI calls)
 	run    ScenarioRun
 	cancel context.CancelFunc
 	last   []*scenario.Result // finished results, for reports

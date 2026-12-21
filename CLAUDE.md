@@ -31,6 +31,7 @@ audio checks. See `PLAN.md` for the design and roadmap.
 - `internal/codec`, `internal/tone`: reusable codec, ID beacon and DTMF tone code (unit tested).
 - `internal/audio`: real audio (WAV I/O, resampler, sources, recorder; malgo devices in `device.go`, cgo, with a no-cgo/`noaudio` stub). Per-phone settings are `config.Audio` (`[phones.audio]`); `internal/phone/lineaudio.go` opens them per call.
 - `internal/pbxapi`: AMI, ARI and event-socket clients + read-only rules; `internal/app/pbx.go` is the PBX console (sessions, events linked to phones, `[[pbx]]` connections in `internal/config/pbx.go`, lab presets read-only by default); UI in `frontend/src/pbx.tsx`; scenario steps `pbx_command` / `expect_pbx_event`.
+- `internal/profiling`: `SVST_PPROF` (loopback only) serves pprof in the app and svst-cli. `internal/doccheck`: the test that every exported identifier in `internal/` has a doc comment.
 - `internal/quality`: E-model MOS. `internal/siplog`: per-phone SIP log (routes sipgo's global tracer), pcap/text export.
 - `frontend/`: `src/` (main, phone card, gear panel), `bindings/` (generated), `dist/` (build output, embedded).
 - `lab/`: Docker Compose Asterisk + FreeSWITCH test lab and reference clients. See `lab/README.md`. `lab/provd/` is the provisioning server (own Go module; TFTP 6969, HTTP 8780, HTTPS 8781, FTP 2121; lab DHCP on the isolated `svst-labdhcp` network).

@@ -270,6 +270,7 @@ func (a *ariClient) getJSON(ctx context.Context, path string, v any) error {
 
 // ARI views (the console shows these instead of raw requests).
 
+// ARIChannel is a channel as ARI's /channels lists it.
 type ARIChannel struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
@@ -280,6 +281,7 @@ type ARIChannel struct {
 	Created   string `json:"created"`
 }
 
+// ARIBridge is a bridge as ARI's /bridges lists it.
 type ARIBridge struct {
 	ID         string   `json:"id"`
 	Name       string   `json:"name"`
@@ -288,6 +290,7 @@ type ARIBridge struct {
 	Channels   []string `json:"channels"`
 }
 
+// ARIEndpoint is an endpoint as ARI's /endpoints lists it.
 type ARIEndpoint struct {
 	Technology string   `json:"technology"`
 	Resource   string   `json:"resource"`
@@ -295,6 +298,7 @@ type ARIEndpoint struct {
 	Channels   []string `json:"channels"`
 }
 
+// ARIViews is the ARI console's overview: channels, bridges and endpoints.
 type ARIViews struct {
 	Channels  []ARIChannel  `json:"channels"`
 	Bridges   []ARIBridge   `json:"bridges"`

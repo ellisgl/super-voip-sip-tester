@@ -21,7 +21,7 @@ type eslClient struct {
 	base
 	conn    net.Conn
 	cmdMu   sync.Mutex // one command at a time: replies come back in order
-	wmu     sync.Mutex
+	wmu     sync.Mutex // one writer at a time on conn
 	replies chan eslMsg
 }
 

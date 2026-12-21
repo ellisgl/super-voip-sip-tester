@@ -16,8 +16,10 @@ import (
 // Version of the on-disk format; bump it and add a migration when the format changes.
 const Version = 1
 
+// Transport is how a phone reaches its SIP server.
 type Transport string
 
+// The SIP transports.
 const (
 	UDP Transport = "udp"
 	TCP Transport = "tcp"
@@ -26,8 +28,10 @@ const (
 	WSS Transport = "wss"
 )
 
+// Transports lists the transports, in UI order.
 var Transports = []Transport{UDP, TCP, TLS, WS, WSS}
 
+// MediaMode is how a phone carries audio: plain RTP, SDES-SRTP or WebRTC (DTLS-SRTP, ICE).
 type MediaMode string
 
 const (
@@ -36,6 +40,7 @@ const (
 	MediaWebRTC MediaMode = "webrtc" // ICE + DTLS-SRTP + AVPF + rtcp-mux
 )
 
+// MediaModes lists the media modes, in UI order.
 var MediaModes = []MediaMode{MediaRTP, MediaSDES, MediaWebRTC}
 
 // DTMFMode is how a phone sends DTMF by default (it always detects all three).
@@ -47,8 +52,10 @@ const (
 	DTMFInfo    DTMFMode = "info"    // SIP INFO, application/dtmf-relay
 )
 
+// DTMFModes lists the ways to send DTMF, in UI order.
 var DTMFModes = []DTMFMode{DTMFRFC4733, DTMFInband, DTMFInfo}
 
+// Valid reports whether m is a known DTMF mode ("" means the default).
 func (m DTMFMode) Valid() bool { return m == "" || slices.Contains(DTMFModes, m) }
 
 // Lookup is how the server address is found.
@@ -60,17 +67,20 @@ const (
 	LookupNAPTR Lookup = "naptr" // Server is a SIP domain: NAPTR, then SRV (RFC 3263)
 )
 
+// Lookups lists the server lookups (host, SRV, NAPTR), in UI order.
 var Lookups = []Lookup{LookupHost, LookupSRV, LookupNAPTR}
 
 // IPFamily restricts signalling and media to one IP version.
 type IPFamily string
 
+// The IP families a phone may use; IPAuto lets the lookup decide.
 const (
 	IPAuto IPFamily = ""
 	IPv4   IPFamily = "ipv4"
 	IPv6   IPFamily = "ipv6"
 )
 
+// IPFamilies lists the IP families, in UI order.
 var IPFamilies = []IPFamily{IPAuto, IPv4, IPv6}
 
 // MinSessionTimer is the smallest Session-Expires allowed by RFC 4028 (Min-SE floor).
@@ -176,11 +186,19 @@ type Workspace struct {
 	Phones  []PhoneSlot `toml:"phones" json:"phones"`
 }
 
+// MaxLines is the most lines (simultaneous calls) one phone has.
 const MaxLines = 4
 
+// Valid reports whether t is a known transport.
 func (t Transport) Valid() bool { return slices.Contains(Transports, t) }
-func (l Lookup) Valid() bool    { return slices.Contains(Lookups, l) }
-func (f IPFamily) Valid() bool  { return slices.Contains(IPFamilies, f) }
+
+// Valid reports whether l is a known lookup.
+func (l Lookup) Valid() bool { return slices.Contains(Lookups, l) }
+
+// Valid reports whether f is a known IP family.
+func (f IPFamily) Valid() bool { return slices.Contains(IPFamilies, f) }
+
+// Valid reports whether m is a known media mode.
 func (m MediaMode) Valid() bool { return slices.Contains(MediaModes, m) }
 
 // DefaultPort is the port used when a profile does not set one.
@@ -199,6 +217,7 @@ func (t Transport) DefaultPort() int {
 // Secure reports whether the signalling transport is encrypted.
 func (t Transport) Secure() bool { return t == TLS || t == WSS }
 
+// EffectivePort is the server port, or the transport's default when none is set.
 func (p Profile) EffectivePort() int {
 	if p.Port > 0 {
 		return p.Port
@@ -206,6 +225,7 @@ func (p Profile) EffectivePort() int {
 	return p.Transport.DefaultPort()
 }
 
+// EffectiveCodecs is the codec list, or the default one when none is set.
 func (p Profile) EffectiveCodecs() []string {
 	if len(p.Codecs) == 0 {
 		return slices.Clone(DefaultCodecs)
@@ -213,6 +233,7 @@ func (p Profile) EffectiveCodecs() []string {
 	return slices.Clone(p.Codecs)
 }
 
+// EffectiveWSPath is the WebSocket path (WS/WSS), with a leading slash; "/" by default.
 func (p Profile) EffectiveWSPath() string {
 	if p.WSPath == "" {
 		return "/"
@@ -223,6 +244,7 @@ func (p Profile) EffectiveWSPath() string {
 	return p.WSPath
 }
 
+// EffectiveExpiry is the REGISTER expiry in seconds, or the default.
 func (p Profile) EffectiveExpiry() int {
 	if p.Expiry <= 0 {
 		return 300
@@ -230,6 +252,7 @@ func (p Profile) EffectiveExpiry() int {
 	return p.Expiry
 }
 
+// EffectiveDTMFMode is the DTMF mode, RFC 4733 by default.
 func (p Profile) EffectiveDTMFMode() DTMFMode {
 	if p.DTMFMode == "" {
 		return DTMFRFC4733
@@ -237,6 +260,7 @@ func (p Profile) EffectiveDTMFMode() DTMFMode {
 	return p.DTMFMode
 }
 
+// Validate checks a profile before it is saved.
 func (p Profile) Validate() error {
 	var errs []string
 	if strings.TrimSpace(p.Name) == "" {
@@ -302,6 +326,7 @@ func (p Profile) Validate() error {
 	return nil
 }
 
+// EffectiveAuthUser is the digest user name: AuthUser, or User when it is empty.
 func (a Account) EffectiveAuthUser() string {
 	if a.AuthUser == "" {
 		return a.User
@@ -309,6 +334,7 @@ func (a Account) EffectiveAuthUser() string {
 	return a.AuthUser
 }
 
+// Validate checks an account before it is saved.
 func (a Account) Validate() error {
 	if strings.TrimSpace(a.User) == "" {
 		return fmt.Errorf("account %q: user is required", a.Name)
@@ -316,6 +342,7 @@ func (a Account) Validate() error {
 	return nil
 }
 
+// EffectiveLines is the slot's line count, between 1 and MaxLines.
 func (s PhoneSlot) EffectiveLines() int {
 	return min(max(s.Lines, 1), MaxLines)
 }

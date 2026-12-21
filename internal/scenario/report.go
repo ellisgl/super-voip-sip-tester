@@ -16,6 +16,7 @@ type Summary struct {
 	MS                            int64
 }
 
+// Summarize counts the results by status, with the total time.
 func Summarize(rs []*Result) Summary {
 	var s Summary
 	for _, r := range rs {

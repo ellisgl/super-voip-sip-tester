@@ -44,12 +44,15 @@ const (
 	hangupTimeout   = 5 * time.Second
 )
 
+// Phone is one softphone: its registration, lines, calls, media and audio checks, and,
+// for an emulated model, its keys and subscriptions. Its methods are safe to call
+// from several goroutines; changes are reported through the notify callback.
 type Phone struct {
 	log    *slog.Logger
 	notify func(State)
 	sipLog *siplog.Log // every SIP message this phone sends and receives
 
-	mu        sync.Mutex
+	mu        sync.Mutex // guards the fields below; callbacks (notify) run without it
 	s         Settings
 	st        State
 	lines     []*line
@@ -560,6 +563,7 @@ func (p *Phone) SetAudio(a config.Audio) {
 	p.mu.Unlock()
 }
 
+// Apply replaces the settings: stop (unregister, close the transport), rebuild, start.
 func (p *Phone) Apply(s Settings) error {
 	p.Stop()
 	p.mu.Lock()

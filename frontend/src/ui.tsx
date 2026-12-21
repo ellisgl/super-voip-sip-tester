@@ -17,6 +17,8 @@ type UI = {
 const Ctx = createContext<UI>(null as unknown as UI);
 export const useUI = () => useContext(Ctx);
 
+// UIProvider holds the toasts and the open dialog, and gives them to the components below
+// it through useUI.
 export function UIProvider({ children }: { children: ComponentChildren }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -49,6 +51,8 @@ export function UIProvider({ children }: { children: ComponentChildren }) {
   );
 }
 
+// DialogView is the modal for confirm/prompt/alert: Enter (the form's submit) accepts;
+// Cancel or a click outside cancels. (No Escape yet: Phase 9.)
 function DialogView({ d, close }: { d: Dialog; close: () => void }) {
   const [value, setValue] = useState(d.kind === "prompt" ? d.value : "");
   const input = useRef<HTMLInputElement>(null);

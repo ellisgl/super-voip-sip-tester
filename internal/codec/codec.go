@@ -14,16 +14,20 @@ import (
 // FrameDur is the packetization time used for every codec.
 const FrameDur = 20 * time.Millisecond
 
+// Encoder turns PCM frames into RTP payloads.
 type Encoder interface {
 	// Encode encodes one frame (FrameSamples() samples) into dst and returns the payload size.
 	Encode(dst []byte, pcm []int16) (int, error)
 }
 
+// Decoder turns RTP payloads back into PCM.
 type Decoder interface {
 	// Decode decodes one RTP payload into pcm and returns the number of samples.
 	Decode(pcm []int16, payload []byte) (int, error)
 }
 
+// Codec describes one codec: its SDP and RTP parameters, and how to make encoders and
+// decoders for it. Get one with Lookup or All.
 type Codec struct {
 	Name        string // SDP encoding name, lower case
 	PayloadType uint8
@@ -36,8 +40,10 @@ type Codec struct {
 	newDecoder func() (Decoder, error)
 }
 
+// FrameSamples is how many PCM samples one 20 ms frame holds.
 func (c Codec) FrameSamples() int { return c.PCMRate * int(FrameDur/time.Millisecond) / 1000 }
 
+// NewEncoder makes an encoder, or says the codec isn't in this build.
 func (c Codec) NewEncoder() (Encoder, error) {
 	if c.newEncoder == nil {
 		return nil, fmt.Errorf("%s: encoder not available in this build", c.Name)
@@ -45,6 +51,7 @@ func (c Codec) NewEncoder() (Encoder, error) {
 	return c.newEncoder()
 }
 
+// NewDecoder makes a decoder, or says the codec isn't in this build.
 func (c Codec) NewDecoder() (Decoder, error) {
 	if c.newDecoder == nil {
 		return nil, fmt.Errorf("%s: decoder not available in this build", c.Name)
