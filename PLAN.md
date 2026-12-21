@@ -955,6 +955,8 @@ Each step is one or more PRs. 8a comes first, so everything after it goes throug
 - `main`: PR + all CI jobs green, no approval required, the owner can bypass.
 - Optimizations: profile and fix, no numeric target.
 
+### Phase 9: a11y checks and fixes
+
 ---
 
 ## 9. Risks

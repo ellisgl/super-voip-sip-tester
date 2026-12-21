@@ -97,7 +97,7 @@ func (m *Manager) Shutdown() {
 	var wg sync.WaitGroup
 	for _, p := range phones {
 		wg.Add(1)
-		go func() { defer wg.Done(); p.Stop() }()
+		go func() { defer wg.Done(); p.Close() }()
 	}
 	wg.Wait()
 }
@@ -305,7 +305,7 @@ func (m *Manager) sync(connect, wait bool) {
 	var wg sync.WaitGroup
 	for _, p := range stop {
 		wg.Add(1)
-		go func() { defer wg.Done(); p.Stop() }()
+		go func() { defer wg.Done(); p.Close() }()
 	}
 	if wait {
 		wg.Wait()
