@@ -9,6 +9,7 @@ import (
 // ErrReadOnly is returned for a command a read-only connection may not send.
 type ErrReadOnly struct{ Why string }
 
+// Error says what was refused and how to allow it.
 func (e *ErrReadOnly) Error() string {
 	return "read-only connection: " + e.Why + " (turn on \"Allow changes\" for this connection)"
 }

@@ -17,5 +17,8 @@ type Stream struct{}
 // Playback opens a stream on an output device.
 func Playback(string) (*Stream, error) { return nil, ErrUnavailable }
 
+// Write does nothing: this build has no audio devices.
 func (*Stream) Write([]int16, int) {}
-func (*Stream) Close()             {}
+
+// Close does nothing: this build has no audio devices.
+func (*Stream) Close() {}

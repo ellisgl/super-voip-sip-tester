@@ -204,6 +204,9 @@ export enum Lamp {
     LampError = "error",
 };
 
+/**
+ * Line is one line's state: its call, media, audio check and timing.
+ */
 export interface Line {
     "index": number;
     "status": LineStatus;
@@ -261,12 +264,18 @@ export interface Line {
     "intercom"?: boolean;
 }
 
+/**
+ * LineStatus is what a line is doing.
+ */
 export enum LineStatus {
     /**
      * The Go zero value for the underlying type of the enum.
      */
     $zero = "",
 
+    /**
+     * The line states.
+     */
     LineIdle = "idle",
 
     /**
@@ -397,6 +406,9 @@ export interface Provision {
     "log"?: string[] | null;
 }
 
+/**
+ * ProvisionFile is one file of the last provisioning run.
+ */
 export interface ProvisionFile {
     "name": string;
     "url": string;
@@ -409,6 +421,9 @@ export interface ProvisionFile {
     "error"?: string;
 }
 
+/**
+ * ProvisionNote is a warning or error from the last provisioning run.
+ */
 export interface ProvisionNote {
     /**
      * info | warning | error
@@ -451,12 +466,18 @@ export interface Quality {
     "rtcpRecv": number;
 }
 
+/**
+ * RegStatus is where a phone's registration stands.
+ */
 export enum RegStatus {
     /**
      * The Go zero value for the underlying type of the enum.
      */
     $zero = "",
 
+    /**
+     * The registration states.
+     */
     RegOffline = "offline",
     RegRegistering = "registering",
     RegRegistered = "registered",
@@ -515,6 +536,9 @@ export interface SessionTimer {
     "error"?: string;
 }
 
+/**
+ * State is everything the UI and scenarios see of a phone (the phone:state event).
+ */
 export interface State {
     "id": string;
     "name": string;

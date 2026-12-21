@@ -27,10 +27,12 @@ type Settings struct {
 	used  map[string]bool
 }
 
+// NewSettings makes an empty Settings.
 func NewSettings() *Settings {
 	return &Settings{m: map[string]Setting{}, used: map[string]bool{}}
 }
 
+// Set adds a setting, or replaces it (a later file or an override wins).
 func (s *Settings) Set(st Setting) {
 	k := strings.ToLower(st.Key)
 	if _, ok := s.m[k]; !ok {
@@ -97,6 +99,7 @@ func (s *Settings) Keys(prefix string) []string {
 	return out
 }
 
+// Len is the number of settings.
 func (s *Settings) Len() int { return len(s.order) }
 
 // Note is a warning or remark about a file or setting.
@@ -108,6 +111,7 @@ type Note struct {
 	Message string `json:"message"`
 }
 
+// String formats a note as file:line: key: message.
 func (n Note) String() string {
 	var b strings.Builder
 	b.WriteString(n.Level)

@@ -20,9 +20,9 @@ import (
 type amiClient struct {
 	base
 	conn    net.Conn
-	wmu     sync.Mutex
+	wmu     sync.Mutex // one writer at a time on conn
 	seq     atomic.Int64
-	pmu     sync.Mutex
+	pmu     sync.Mutex // guards pending (the reader goroutine completes them)
 	pending map[string]*amiPending
 }
 

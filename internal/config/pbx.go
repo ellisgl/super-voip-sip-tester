@@ -38,6 +38,7 @@ type PBXConn struct {
 // PBXSecretID is the keychain key of a PBX connection's password.
 func PBXSecretID(id string) string { return "pbx:" + id }
 
+// Validate checks a PBX connection before it is saved.
 func (c PBXConn) Validate() error {
 	switch c.Kind {
 	case PBXAMI, PBXARI, PBXESL:
@@ -119,6 +120,7 @@ func (s *Store) SavePBX(c PBXConn, password *string) (PBXConn, error) {
 	return c, s.saveConfigLocked()
 }
 
+// DeletePBX removes a saved PBX connection and its password.
 func (s *Store) DeletePBX(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

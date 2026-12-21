@@ -23,7 +23,7 @@ const LabDHCPSubnet = "172.31.69.0/24"
 const InformInterval = 30 * time.Second
 
 var (
-	informMu   sync.Mutex
+	informMu   sync.Mutex // guards informLast
 	informLast = map[string]time.Time{}
 )
 

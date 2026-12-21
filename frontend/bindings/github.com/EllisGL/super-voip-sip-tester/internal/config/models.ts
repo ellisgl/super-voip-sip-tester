@@ -148,6 +148,9 @@ export enum IPFamily {
      */
     $zero = "",
 
+    /**
+     * The IP families a phone may use; IPAuto lets the lookup decide.
+     */
     IPAuto = "",
     IPv4 = "ipv4",
     IPv6 = "ipv6",
@@ -246,6 +249,9 @@ export enum Lookup {
     LookupNAPTR = "naptr",
 };
 
+/**
+ * MediaMode is how a phone carries audio: plain RTP, SDES-SRTP or WebRTC (DTLS-SRTP, ICE).
+ */
 export enum MediaMode {
     /**
      * The Go zero value for the underlying type of the enum.
@@ -599,12 +605,18 @@ export enum Setup {
     SetupProvisioned = "provisioned",
 };
 
+/**
+ * Transport is how a phone reaches its SIP server.
+ */
 export enum Transport {
     /**
      * The Go zero value for the underlying type of the enum.
      */
     $zero = "",
 
+    /**
+     * The SIP transports.
+     */
     UDP = "udp",
     TCP = "tcp",
     TLS = "tls",

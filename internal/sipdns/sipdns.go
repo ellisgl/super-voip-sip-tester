@@ -27,6 +27,7 @@ type Target struct {
 	Name string `json:"name"` // host name it came from (SRV target or the server itself)
 }
 
+// Addr is host:port, with IPv6 hosts in brackets.
 func (t Target) Addr() string { return net.JoinHostPort(t.Host, strconv.Itoa(t.Port)) }
 
 // Result lists the targets in the order to try them, and how they were found.

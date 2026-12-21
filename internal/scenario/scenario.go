@@ -180,6 +180,7 @@ type ParseError struct {
 	Msg  string
 }
 
+// Error formats the error as file:line: message.
 func (e *ParseError) Error() string {
 	if e.File != "" {
 		return fmt.Sprintf("%s:%d: %s", e.File, e.Line, e.Msg)

@@ -8,6 +8,9 @@ import * as config$0 from "../config/models.js";
 // @ts-ignore: Unused imports
 import * as models$0 from "../models/models.js";
 
+/**
+ * CodecInfo is a codec the UI can offer, and whether this build has it (Opus needs cgo).
+ */
 export interface CodecInfo {
     "name": string;
     "available": boolean;
@@ -54,6 +57,9 @@ export interface LogSel {
  */
 export type ModelInfo = models$0.Model;
 
+/**
+ * PBXConnView is a PBX console connection as the UI lists it.
+ */
 export interface PBXConnView {
     "conn": config$0.PBXConn;
     "hasPassword": boolean;
@@ -66,6 +72,10 @@ export interface PBXConnView {
     "warning"?: string;
 }
 
+/**
+ * PBXEvent is one event from a PBX connection, with the phones it concerns (by Call-ID
+ * or channel name).
+ */
 export interface PBXEvent {
     "seq": number;
 
@@ -83,6 +93,10 @@ export interface PBXEvent {
     "phones": string[] | null;
 }
 
+/**
+ * PBXUpdate is the "pbx" event: a connection's state and its new events (batched every
+ * 200 ms).
+ */
 export interface PBXUpdate {
     "id": string;
     "connected": boolean;

@@ -31,6 +31,7 @@ const (
 	KeyDND       KeyKind = "dnd"       // press toggles do-not-disturb (calls are refused with 486)
 )
 
+// KeyKinds lists the programmable key functions, in the order the UI offers them.
 var KeyKinds = []KeyKind{KeyLine, KeyBLF, KeyPresence, KeySpeedDial, KeyVoicemail, KeyPark, KeyIntercom, KeyDND}
 
 // Key is one programmable key. Module 0 is the phone itself; 1..n are expansion modules.
@@ -58,6 +59,7 @@ const (
 	DiscoverLab       Discovery = "lab"       // full DISCOVER/OFFER, only on the lab's isolated network
 )
 
+// Discoveries lists the ways a provisioned phone finds its server, in UI order.
 var Discoveries = []Discovery{DiscoverFixed, DiscoverFile, DiscoverSimulated, DiscoverHostLease, DiscoverInform, DiscoverLab}
 
 // DHCPOption is one DHCP option value, as entered for DiscoverSimulated.

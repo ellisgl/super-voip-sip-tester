@@ -27,7 +27,7 @@ type Store struct {
 	dir     string
 	secrets Secrets
 
-	mu        sync.Mutex
+	mu        sync.Mutex // guards f and workspace; methods copy before returning
 	f         file
 	workspace Workspace
 }
@@ -75,7 +75,10 @@ func Open(dir string, secrets Secrets) (*Store, error) {
 	return s, nil
 }
 
-func (s *Store) Dir() string          { return s.dir }
+// Dir is the config folder.
+func (s *Store) Dir() string { return s.dir }
+
+// Secrets is where passwords are kept (keychain, file or memory).
 func (s *Store) Secrets() Secrets     { return s.secrets }
 func (s *Store) configPath() string   { return filepath.Join(s.dir, "config.toml") }
 func (s *Store) workspaceDir() string { return filepath.Join(s.dir, "workspaces") }
@@ -149,12 +152,14 @@ func (s *Store) readWorkspace(name string) (Workspace, error) {
 
 // ---- profiles ----
 
+// Profiles returns a copy of the connection profiles.
 func (s *Store) Profiles() []Profile {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.f.Profiles)
 }
 
+// Profile finds a connection profile by ID.
 func (s *Store) Profile(id string) (Profile, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -185,6 +190,7 @@ func (s *Store) SaveProfile(p Profile) (Profile, error) {
 	return p, s.saveConfigLocked()
 }
 
+// DeleteProfile removes a connection profile; refused while a phone uses it.
 func (s *Store) DeleteProfile(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -199,12 +205,14 @@ func (s *Store) DeleteProfile(id string) error {
 
 // ---- accounts ----
 
+// Accounts returns a copy of the accounts.
 func (s *Store) Accounts() []Account {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.f.Accounts)
 }
 
+// Account finds an account by ID.
 func (s *Store) Account(id string) (Account, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -243,6 +251,7 @@ func (s *Store) SaveAccount(a Account, password *string) (Account, error) {
 	return a, s.saveConfigLocked()
 }
 
+// DeleteAccount removes an account and its stored password; refused while a phone uses it.
 func (s *Store) DeleteAccount(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -256,10 +265,12 @@ func (s *Store) DeleteAccount(id string) error {
 	return s.saveConfigLocked()
 }
 
+// Password returns an account's password from Secrets.
 func (s *Store) Password(accountID string) (string, error) { return s.secrets.Get(accountID) }
 
 // ---- workspace ----
 
+// Workspace returns a copy of the current workspace (its phone slots).
 func (s *Store) Workspace() Workspace {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -304,6 +315,7 @@ func (s *Store) LoadWorkspace(name string) (Workspace, error) {
 	return ws, s.saveConfigLocked()
 }
 
+// WorkspaceNames lists the saved workspaces in the config folder.
 func (s *Store) WorkspaceNames() ([]string, error) {
 	entries, err := os.ReadDir(s.workspaceDir())
 	if errors.Is(err, os.ErrNotExist) {

@@ -22,7 +22,7 @@ import (
 var ProvisionTimeout = 60 * time.Second
 
 type provState struct {
-	mu      sync.Mutex
+	mu      sync.Mutex                   // guards results and busy
 	results map[string]*provision.Result // by slot ID
 	busy    map[string]bool
 }

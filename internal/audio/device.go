@@ -19,10 +19,10 @@ func Available() bool { return true }
 // while something uses it. SVST_AUDIO_BACKEND=null selects miniaudio's null backend
 // (no hardware: for tests).
 var eng = struct {
-	sync.Mutex
-	ctx  *malgo.AllocatedContext
-	caps map[string]*capDev
-	outs map[string]*outDev
+	sync.Mutex // guards ctx, caps and outs
+	ctx        *malgo.AllocatedContext
+	caps       map[string]*capDev
+	outs       map[string]*outDev
 }{caps: map[string]*capDev{}, outs: map[string]*outDev{}}
 
 func audioContext() (*malgo.AllocatedContext, error) {
@@ -93,7 +93,7 @@ func s16(b []byte, n int) []int16 {
 type capDev struct {
 	name string
 	dev  *malgo.Device
-	mu   sync.Mutex
+	mu   sync.Mutex // guards subs (the device callback reads it)
 	subs map[*micSource]bool
 }
 
@@ -171,7 +171,7 @@ func (s *micSource) Close() {
 type outDev struct {
 	name    string
 	dev     *malgo.Device
-	mu      sync.Mutex
+	mu      sync.Mutex // guards streams (the device callback mixes them)
 	streams map[*Stream]bool
 }
 
@@ -179,7 +179,7 @@ type outDev struct {
 type Stream struct {
 	d    *outDev
 	ring *ring
-	mu   sync.Mutex
+	mu   sync.Mutex // guards rs and in (the line writes, Close stops)
 	rs   *Resampler
 	in   int
 }

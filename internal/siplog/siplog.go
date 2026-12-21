@@ -34,12 +34,13 @@ type Message struct {
 
 // Log is a bounded, ordered message store for one phone.
 type Log struct {
-	mu   sync.Mutex
+	mu   sync.Mutex // guards msgs and seq
 	msgs []Message
 	max  int
 	seq  int64
 }
 
+// NewLog makes a log that keeps the last max messages.
 func NewLog(max int) *Log { return &Log{max: max} }
 
 func (l *Log) add(m Message) {
@@ -66,6 +67,7 @@ func (l *Log) Since(seq int64, callID string) []Message {
 	return out
 }
 
+// Clear empties the log (sequence numbers keep counting).
 func (l *Log) Clear() {
 	l.mu.Lock()
 	l.msgs = nil
@@ -81,7 +83,7 @@ type sink struct {
 
 // Router receives sipgo's trace callbacks and files messages into phone logs.
 type Router struct {
-	mu      sync.Mutex
+	mu      sync.Mutex // guards sinks, byAddr and streams (sipgo traces from many goroutines)
 	sinks   map[string]*sink
 	byAddr  map[string]string // local address -> phone ID
 	streams map[streamKey]*bytes.Buffer
@@ -105,6 +107,7 @@ func Install() *Router {
 	return global
 }
 
+// NewRouter makes a Router; the app uses the one Install sets as sipgo's tracer.
 func NewRouter() *Router {
 	return &Router{sinks: map[string]*sink{}, byAddr: map[string]string{}, streams: map[streamKey]*bytes.Buffer{}, now: time.Now}
 }
@@ -134,10 +137,12 @@ func (r *Router) forgetLocked(id string) {
 	}
 }
 
+// SIPTraceRead is sipgo's tracer hook for received data.
 func (r *Router) SIPTraceRead(transport, laddr, raddr string, msg []byte) {
 	r.trace("in", transport, laddr, raddr, msg)
 }
 
+// SIPTraceWrite is sipgo's tracer hook for sent data.
 func (r *Router) SIPTraceWrite(transport, laddr, raddr string, msg []byte) {
 	r.trace("out", transport, laddr, raddr, msg)
 }

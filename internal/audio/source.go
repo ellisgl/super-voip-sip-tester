@@ -75,8 +75,8 @@ func (w *wavSource) Close() {}
 // Files are decoded once and kept per (path, modification time, rate): many lines may
 // play the same file.
 var wavCache = struct {
-	sync.Mutex
-	m map[string][]int16
+	sync.Mutex // guards m
+	m          map[string][]int16
 }{m: map[string][]int16{}}
 
 func wavAt(path string, rate int) ([]int16, error) {
@@ -108,7 +108,7 @@ func wavAt(path string, rate int) ([]int16, error) {
 // at 16 kHz. The two directions arrive separately; when one runs more than half a
 // second ahead (e.g. no packets come in), the other is padded with silence.
 type Recorder struct {
-	mu     sync.Mutex
+	mu     sync.Mutex // guards everything below: both directions write from their own goroutines
 	w      *WAVWriter
 	path   string
 	rate   int
@@ -133,6 +133,7 @@ func NewRecorder(path string) (*Recorder, error) {
 	return &Recorder{w: w, path: path, rate: RecordRate}, nil
 }
 
+// Path is the WAV file being written.
 func (r *Recorder) Path() string { return r.path }
 
 // Tx records a frame we sent (at rate Hz).
@@ -200,7 +201,7 @@ func (r *Recorder) Close() error {
 
 // ring is a bounded sample FIFO shared by a device callback and a line.
 type ring struct {
-	mu   sync.Mutex
+	mu   sync.Mutex // guards buf and wait
 	buf  []int16
 	max  int
 	wait bool // a reader underran: refill some before playing again (avoids crackle)

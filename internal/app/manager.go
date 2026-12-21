@@ -46,20 +46,26 @@ type ConfigView struct {
 	PBX             []PBXConnView    `json:"pbx"`         // PBX console connections
 }
 
+// CodecInfo is a codec the UI can offer, and whether this build has it (Opus needs cgo).
 type CodecInfo struct {
 	Name      string `json:"name"`
 	Available bool   `json:"available"`
 }
 
+// Manager owns the configuration store and the running phones. The UI service and
+// svst-cli call it; it reports changes through the Emitter (phone:state and config
+// events). Its methods are safe to call from several goroutines.
 type Manager struct {
 	store *config.Store
 	emit  Emitter
 	log   *slog.Logger
 
+	// mu guards phones. Lock order: mu before a phone's own lock (Phones reads states
+	// under it); never held across a phone's Stop or Start, which block.
 	mu     sync.Mutex
 	phones map[string]*phone.Phone // by slot ID
 
-	stMu   sync.Mutex
+	stMu   sync.Mutex             // guards latest (its own lock: state callbacks come from phone goroutines)
 	latest map[string]phone.State // last state of every phone, for cross-phone verdicts
 
 	provOnce sync.Once
@@ -69,6 +75,8 @@ type Manager struct {
 	pbx     *pbxState // PBX console connections (pbx.go)
 }
 
+// NewManager makes a Manager for store. emit receives the events for the UI (nil: none);
+// log gets the phones' logs.
 func NewManager(store *config.Store, emit Emitter, log *slog.Logger) *Manager {
 	if log == nil {
 		log = slog.Default()
@@ -104,6 +112,8 @@ func (m *Manager) Shutdown() {
 
 // ---- views ----
 
+// Config returns everything the UI shows about the configuration: profiles, accounts,
+// the workspace's phones, codecs and PBX connections.
 func (m *Manager) Config() ConfigView {
 	names, _ := m.store.WorkspaceNames()
 	v := ConfigView{
@@ -373,6 +383,7 @@ func (m *Manager) AddPhone() (config.PhoneSlot, error) {
 	return slot, nil
 }
 
+// RemovePhone deletes a phone slot from the workspace and stops its phone.
 func (m *Manager) RemovePhone(id string) error {
 	ws := m.store.Workspace()
 	phones := slices.DeleteFunc(ws.Phones, func(s config.PhoneSlot) bool { return s.ID == id })
@@ -481,6 +492,7 @@ func (m *Manager) Connect(id string) error {
 	return m.Reapply(id)
 }
 
+// Disconnect unregisters a phone and closes its transport; the slot stays.
 func (m *Manager) Disconnect(id string) error {
 	p, err := m.phone(id)
 	if err != nil {
@@ -490,6 +502,7 @@ func (m *Manager) Disconnect(id string) error {
 	return nil
 }
 
+// ConnectAll starts every phone of the workspace (in the background).
 func (m *Manager) ConnectAll() {
 	for _, s := range m.store.Workspace().Phones {
 		go func() {
@@ -500,6 +513,7 @@ func (m *Manager) ConnectAll() {
 	}
 }
 
+// DisconnectAll stops every phone and waits for them.
 func (m *Manager) DisconnectAll() {
 	var wg sync.WaitGroup
 	for _, s := range m.store.Workspace().Phones {
@@ -541,6 +555,7 @@ func (m *Manager) SaveProfile(p config.Profile) (config.Profile, []string, error
 	return p, m.phonesUsing(func(s config.PhoneSlot) bool { return s.ProfileID == p.ID }), nil
 }
 
+// DeleteProfile removes a connection profile; refused while a phone uses it.
 func (m *Manager) DeleteProfile(id string) error {
 	if err := m.store.DeleteProfile(id); err != nil {
 		return err
@@ -563,6 +578,7 @@ func (m *Manager) SaveAccount(a config.Account, password string, setPassword boo
 	return a, m.phonesUsing(func(s config.PhoneSlot) bool { return s.AccountID == a.ID }), nil
 }
 
+// DeleteAccount removes an account and its stored password; refused while a phone uses it.
 func (m *Manager) DeleteAccount(id string) error {
 	if err := m.store.DeleteAccount(id); err != nil {
 		return err
@@ -583,6 +599,7 @@ func (m *Manager) phonesUsing(match func(config.PhoneSlot) bool) []string {
 
 // ---- calls ----
 
+// Dial calls target on a free line (the preferred one first, -1: any) and returns the line used.
 func (m *Manager) Dial(id string, line int, target string) (int, error) {
 	p, err := m.phone(id)
 	if err != nil {
@@ -591,6 +608,7 @@ func (m *Manager) Dial(id string, line int, target string) (int, error) {
 	return p.Dial(line, target)
 }
 
+// Answer answers the incoming call on a phone's line.
 func (m *Manager) Answer(id string, line int) error {
 	p, err := m.phone(id)
 	if err != nil {
@@ -599,6 +617,7 @@ func (m *Manager) Answer(id string, line int) error {
 	return p.Answer(line)
 }
 
+// Hangup ends the call on a phone's line (or rejects it while ringing).
 func (m *Manager) Hangup(id string, line int) error {
 	p, err := m.phone(id)
 	if err != nil {
@@ -607,6 +626,7 @@ func (m *Manager) Hangup(id string, line int) error {
 	return p.Hangup(line)
 }
 
+// Hold puts the call on a phone's line on hold (on) or resumes it.
 func (m *Manager) Hold(id string, line int, on bool) error {
 	p, err := m.phone(id)
 	if err != nil {
@@ -672,6 +692,7 @@ func (m *Manager) SIPLog(id string, since int64, callID string) ([]siplog.Messag
 	return p.SIPLog().Since(since, callID), nil
 }
 
+// ClearSIPLog empties a phone's SIP message log.
 func (m *Manager) ClearSIPLog(id string) error {
 	p, err := m.phone(id)
 	if err != nil {
@@ -720,6 +741,7 @@ func (m *Manager) SetEarlyMedia(id string, on bool) error {
 	return nil
 }
 
+// SetAutoAnswer turns a phone's auto-answer on or off, saved and applied without a restart.
 func (m *Manager) SetAutoAnswer(id string, on bool) error {
 	p, err := m.phone(id)
 	if err != nil {

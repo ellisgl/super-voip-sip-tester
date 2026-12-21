@@ -86,6 +86,10 @@ export enum Format {
     FormatYealink = "yealink",
 };
 
+/**
+ * Model is an emulated desk phone: its keys, provisioning files and formats, DHCP
+ * behaviour and the SIP details it imitates (User-Agent, check-sync events).
+ */
 export interface Model {
     "id": string;
     "vendor": string;

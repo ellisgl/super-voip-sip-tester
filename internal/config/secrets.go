@@ -45,11 +45,12 @@ func (keyringSecrets) Insecure() bool { return false }
 // readable only by the user, whose name says that it is insecure.
 type FileSecrets struct {
 	path string
-	mu   sync.Mutex
+	mu   sync.Mutex // one read-modify-write of the file at a time
 }
 
 const insecureSecretsFile = "passwords.INSECURE.toml"
 
+// NewFileSecrets keeps passwords in dir's passwords.INSECURE.toml (no keychain).
 func NewFileSecrets(dir string) *FileSecrets {
 	return &FileSecrets{path: filepath.Join(dir, insecureSecretsFile)}
 }
@@ -75,6 +76,7 @@ func (f *FileSecrets) save(m map[string]string) error {
 	return writeFileAtomic(f.path, append([]byte(hdr), b...), 0o600)
 }
 
+// Get returns a stored password, "" if there is none.
 func (f *FileSecrets) Get(id string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -82,6 +84,7 @@ func (f *FileSecrets) Get(id string) (string, error) {
 	return m[id], err
 }
 
+// Set stores a password, rewriting the file (mode 0600).
 func (f *FileSecrets) Set(id, pw string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -93,6 +96,7 @@ func (f *FileSecrets) Set(id, pw string) error {
 	return f.save(m)
 }
 
+// Delete removes a stored password.
 func (f *FileSecrets) Delete(id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -104,32 +108,42 @@ func (f *FileSecrets) Delete(id string) error {
 	return f.save(m)
 }
 
+// Insecure is true: the passwords are in a plain file.
 func (f *FileSecrets) Insecure() bool { return true }
 
 // MemorySecrets keeps passwords in memory only (tests, headless runs).
 type MemorySecrets struct {
-	mu sync.Mutex
+	mu sync.Mutex // guards m
 	m  map[string]string
 }
 
+// NewMemorySecrets keeps passwords in memory only (tests, svst-cli's temp copies).
 func NewMemorySecrets() *MemorySecrets { return &MemorySecrets{m: map[string]string{}} }
+
+// Get returns a stored password, "" if there is none.
 func (s *MemorySecrets) Get(id string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.m[id], nil
 }
+
+// Set stores a password in memory.
 func (s *MemorySecrets) Set(id, pw string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.m[id] = pw
 	return nil
 }
+
+// Delete forgets a password.
 func (s *MemorySecrets) Delete(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.m, id)
 	return nil
 }
+
+// Insecure is false: nothing is written.
 func (s *MemorySecrets) Insecure() bool { return false }
 
 // OpenSecrets returns the OS keychain if it works, otherwise the insecure file in dir.
