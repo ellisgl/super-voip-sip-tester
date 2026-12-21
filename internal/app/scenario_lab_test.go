@@ -1,10 +1,13 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,6 +15,35 @@ import (
 	"github.com/EllisGL/super-voip-sip-tester/internal/phone"
 	"github.com/EllisGL/super-voip-sip-tester/internal/scenario"
 )
+
+// saveSIP writes a failed scenario's SIP messages to bin/reports/lab-test/ (labManager
+// works from the repository root), which CI uploads: lab failures are often timing that
+// only shows on the runners, and the trace is the evidence.
+func saveSIP(t *testing.T, res *scenario.Result) {
+	t.Helper()
+	if len(res.SIP) == 0 {
+		return
+	}
+	dir := filepath.Join("bin", "reports", "lab-test")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Log(err)
+		return
+	}
+	name := strings.Trim(regexp.MustCompile(`[^A-Za-z0-9._-]+`).ReplaceAllString(t.Name(), "-"), "-")
+	for _, format := range []string{"txt", "pcap"} {
+		var b bytes.Buffer
+		if err := WriteScenarioSIP(&b, res, format); err != nil {
+			t.Log(err)
+			continue
+		}
+		p := filepath.Join(dir, name+"."+format)
+		if err := os.WriteFile(p, b.Bytes(), 0o644); err != nil {
+			t.Log(err)
+			continue
+		}
+		t.Logf("SIP messages: %s", p)
+	}
+}
 
 func labManager(t *testing.T) *Manager {
 	t.Helper()
@@ -110,6 +142,7 @@ steps:
 	host := ScenarioHost{Manager: m}
 	for _, sc := range scs {
 		if res := scenario.Run(context.Background(), host, sc, scenario.Options{}); res.Status != scenario.Pass {
+			saveSIP(t, res)
 			t.Fatalf("%s: %s: %s\n%v", sc.Name, res.Status, res.Error, res.Log)
 		}
 	}
@@ -131,6 +164,7 @@ func TestLabScenarioExamples(t *testing.T) {
 				for _, l := range res.Log {
 					t.Log(l)
 				}
+				saveSIP(t, res)
 			}
 		})
 	}
