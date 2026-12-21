@@ -1,7 +1,7 @@
 # svst lab
 
 Docker Compose setup with **Asterisk** and **FreeSWITCH**, with every SIP transport enabled, plus two reference
-test clients. It is used to develop and test Super VoIP SIP Tester. This is lab-only infrastructure: nothing in `lab/`
+test clients and a provisioning server (`provd/`) for the emulated desk phones. It is used to develop and test Super VoIP SIP Tester. This is lab-only infrastructure: nothing in `lab/`
 is shipped with the app, and lab images may include GPL or closed modules such as G.729 and Digium's Opus.
 
 Requires Linux with Docker. Every container uses **host networking**.
@@ -10,12 +10,13 @@ New to the lab? Start with the walkthrough in [docs/lab.md](../docs/lab.md): fir
 using the lab from another machine, and troubleshooting. This page is the reference.
 
 ```bash
-make -C lab up          # generate certs (first run), build Asterisk, start both PBXs, show status
-make -C lab test        # smoke + calltest + webrtctest + probe (about 5 minutes)
+make -C lab up          # generate certs (first run), build Asterisk, start both PBXs and provd, show status
+make -C lab test        # smoke + calltest + webrtctest + probe + dhcptest (about 5 minutes)
 make -C lab smoke       # REGISTER with digest auth over every transport on both PBXs
 make -C lab calltest    # baresip SIP calls with audio checks (codecs, transcoding, SRTP, echo)
 make -C lab webrtctest  # headless Chromium + JsSIP WebRTC calls over WS/WSS
-make -C lab probe       # our own Go stack (cmd/svst-probe): register + 38 calls incl. G.729 and WebRTC; needs Go + libopus-dev
+make -C lab probe       # our own Go stack (cmd/svst-probe): 10 registrations + 38 calls incl. G.729 and WebRTC; needs Go + libopus-dev
+make -C lab dhcptest    # emulated phones' DHCP discovery, on the isolated lab network
 make -C lab logs        # follow PBX logs
 make -C lab ast-cli     # Asterisk CLI      (pjsip set logger on)
 make -C lab fs-cli      # FreeSWITCH CLI    (sofia global siptrace on)
@@ -56,6 +57,7 @@ LAN IP (e.g. `192.168.12.220`), run `make certs FORCE=1`, and point clients at t
 | WSS | `wss://127.0.0.1:8089/ws` | `wss://127.0.0.1:7443` |
 | Trunks (Phase 7) | endpoints `fs-udp`, `fs-tcp`, `fs-tls`, `fs-g729` | profile `trunks`: UDP/TCP `5092`, TLS `5093`; gateways `ast-*` |
 | RTP | 10000–10999 | 20000–20999 |
+| Provisioning (provd) | TFTP 6969, HTTP 8780, HTTPS 8781, FTP 2121, under `/ast/` | the same server, under `/fs/` |
 | Control (`LAB_BIND_IP`) | AMI 5038: `lab` / `lab-ami`, read-only `lab-ro` / `lab-ro`; ARI `http://…:8088/ari`: `lab` / `lab-ari`, app `lab-ari` (ext. 9190) | ESL 8021, `ClueCon` (ACL `lab_esl`) |
 
 Also on Asterisk: **TLS with a required client certificate on `127.0.0.1:5063`** (the client cert is

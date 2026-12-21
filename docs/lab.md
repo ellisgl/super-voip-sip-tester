@@ -111,7 +111,7 @@ Dial these from any lab phone, on either PBX:
 
 - **Codecs:** both PBXs offer Opus, G.722, G.711 μ-law/A-law and G.729. Change a profile's
   codec order to force one, or **re-INVITE** to another codec from the 📊 panel during a call.
-- **Hold, transfer, conference (Join):** see [Call features](user-guide.md#call-features).
+- **Hold, blind transfer, attended transfer (Join):** see [Call features](user-guide.md#call-features).
 - **SIP log (☰):** every message of every call, exportable as `.pcap` for Wireshark.
 - **Scenarios:** **▶ Scenarios** lists the lab examples (registration, calls, DTMF,
   features). Run them in the app, or headless:
@@ -148,7 +148,7 @@ that all four are registered. Presence and BLF don't cross the trunks.
 ### PBX APIs (AMI, ARI, event socket)
 
 Both PBXs' control interfaces are open on the lab address, for the app's **☎ PBX
-console** (docs/user-guide.md) and your own tools:
+console** ([user guide](user-guide.md#pbx-console)) and your own tools:
 
 | Interface | Address | Login |
 |---|---|---|
@@ -300,7 +300,7 @@ These test the lab itself and the app's SIP stack against it. They are mostly fo
 development.
 
 ```bash
-make -C lab test         # everything below (about 5 minutes)
+make -C lab test         # the five lab checks below, smoke to dhcptest (about 5 minutes)
 make -C lab smoke        # REGISTER over every transport on both PBXs, and the trunks
 make -C lab calltest     # calls between two baresip clients, with audio checks
 make -C lab webrtctest   # WebRTC calls between two headless Chromium pages (JsSIP)
@@ -343,7 +343,6 @@ make -C lab build        # rebuild all images, e.g. after changing versions in .
   use Asterisk.
 - **The Asterisk build fails while downloading:** the Asterisk download site may be busy;
   run `make -C lab up` again, or set an exact `ASTERISK_VERSION`.
-
 - **A provisioned phone fails with "not found":** check the MAC (`_devices` lists them) and
   the folder (`/ast/` or `/fs/`). `make -C lab provd-log` shows each request and its answer.
 

@@ -479,9 +479,7 @@ func (p *Phone) requestMiddleware(next sipgo.RequestHandler) sipgo.RequestHandle
 		case sip.INVITE:
 			if to := req.To(); to != nil {
 				if _, inDialog := to.Params.Get("tag"); inDialog {
-					p.mu.Lock()
-					l := p.lineByCallID(req.CallID().Value())
-					p.mu.Unlock()
+					l := p.awaitConfirmed(req.CallID().Value())
 					if l != nil {
 						p.sawRefresh(l, req)
 					}
@@ -489,6 +487,27 @@ func (p *Phone) requestMiddleware(next sipgo.RequestHandler) sipgo.RequestHandle
 			}
 		}
 		next(req, tx)
+	}
+}
+
+// confirmWait bounds how long an in-dialog INVITE waits for our own ACK (awaitConfirmed).
+const confirmWait = 2 * time.Second
+
+// awaitConfirmed returns the line with this Call-ID. For an outgoing call that was just
+// answered, it first waits until our ACK is sent: sipgo marks the dialog confirmed only after
+// writing the ACK, and diago only then stores it, so a re-INVITE the PBX sends right behind
+// the 200 (Asterisk does after a pickup) would otherwise get 481 and end the call.
+func (p *Phone) awaitConfirmed(callID string) *line {
+	deadline := time.Now().Add(confirmWait)
+	for {
+		p.mu.Lock()
+		l := p.lineByCallID(callID)
+		pending := l != nil && l.dir == "out" && l.client == nil && l.status != LineIdle
+		p.mu.Unlock()
+		if !pending || time.Now().After(deadline) {
+			return l
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 

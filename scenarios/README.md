@@ -8,7 +8,7 @@ config:
 ```sh
 make -C lab up
 make scenarios                       # = bin/svst-cli run --lab ... scenarios/; reports in bin/reports/
-bin/svst-cli run -v -run 'DTMF' scenarios/
+bin/svst-cli run --lab -v -run 'DTMF' scenarios/
 ```
 
 ## File format
@@ -36,7 +36,8 @@ steps:
 current workspace (in svst-cli: `--workspace`, default the active one). A mapping with
 `profile` and `account` (IDs from the config) makes an inline phone for the run. It also accepts
 `name`, `lines` (1–4, default 2), `auto_answer`, `early_media` and `register: false` (don't wait
-for registration, e.g. to test a failure). `{ phone: "Phone 1", register: false }` does the same for a workspace phone.
+for registration, e.g. to test a failure). `{ phone: "Phone 1", register: false }` does the
+same for a workspace phone.
 
 **Emulated phones.** `model` (an ID such as `yealink-t28p`, `cisco-7960`, `polycom-ip331`;
 the list is in the app's Model menu and `docs/user-guide.md`) makes an inline phone act like
@@ -98,7 +99,7 @@ the action's main argument (shown first below). `line` is 1-based. Without it, a
 
 ### Actions
 
-`pbx_command` and `expect_pbx_event` (Phase 7) use the app's PBX console connections; a
+`pbx_command` and `expect_pbx_event` use the app's PBX console connections; a
 step connects when needed and a scenario closes the connections it opened. See
 `lab-pbx.yaml`.
 
@@ -167,6 +168,7 @@ svst-cli actions
 | `-run REGEX` | only scenarios whose name matches |
 | `-v`, `--debug` | print steps as they run / SIP and media logs |
 | `--timeout D` | override every scenario's timeout |
+| `--title TEXT` | report title |
 
 When svst-cli uses your config, passwords come from the OS keychain or `passwords.INSECURE.toml`
 as in the app. In CI, use `--lab` or a config with an insecure password file.
